@@ -1,0 +1,6 @@
+{
+  "name": "𝑸𝒖𝒆𝒔𝒕 𝑽𝒂𝒖𝒍𝒕 🖤",
+  "description": "Cloud-synced companion app for game quest boxes, live Telegram bot catalog sync, weekly rewards, and saved profiles.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

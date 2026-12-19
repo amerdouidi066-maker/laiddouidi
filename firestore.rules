@@ -1,0 +1,297 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Security & Validation Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTier(tier) {
+      return tier in ['BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'DIAMOND'];
+    }
+
+    function isValidLanguage(lang) {
+      return lang in ['AR', 'EN'];
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidStringList(items, maxSize) {
+      return items is list &&
+             items.size() <= maxSize &&
+             (items.size() == 0 || items[0] is string);
+    }
+
+    // --- Standalone Entity Validators ---
+    function isValidUserProfile(data, userId) {
+      return data.uid is string && data.uid == userId &&
+             (!('email' in data) || data.email == null || (data.email is string && data.email.size() <= 200)) &&
+             (!('displayName' in data) || data.displayName == null || (data.displayName is string && data.displayName.size() <= 120)) &&
+             data.tokenBalance is int && data.tokenBalance >= 0 && data.tokenBalance <= 1000000 &&
+             data.firstBoxFree is bool &&
+             data.telegramHandle is string && data.telegramHandle.size() <= 64 &&
+             data.telegramId is string && data.telegramId.size() <= 32 &&
+             data.telegramLinked is bool &&
+             data.referralCode is string && data.referralCode.size() >= 1 && data.referralCode.size() <= 32 &&
+             data.invitesCount is int && data.invitesCount >= 0 && data.invitesCount <= 100000 &&
+             data.lastDailyClaimMs is int && data.lastDailyClaimMs >= 0 &&
+             data.lastWeeklyClaimedWeekId is string && data.lastWeeklyClaimedWeekId.size() <= 32 &&
+             data.darkMode is bool &&
+             data.language is string && isValidLanguage(data.language) &&
+             isValidStringList(data.completedBonusTaskIds, 50) &&
+             data.onboardingCompleted is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTrackedAccount(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+             data.displayName is string && data.displayName.size() <= 120 &&
+             data.tier is string && isValidTier(data.tier) &&
+             data.points is int && data.points >= 0 && data.points <= 10000000 &&
+             data.active is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBoxState(data, userId, boxId) {
+      return data.userId is string && data.userId == userId &&
+             data.boxId is string && isValidId(data.boxId) && data.boxId == boxId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             data.nameAr is string && data.nameAr.size() >= 1 && data.nameAr.size() <= 100 &&
+             data.packageName is string && data.packageName.size() <= 150 &&
+             data.category is string && data.category.size() <= 60 &&
+             data.originalCost is int && data.originalCost >= 0 && data.originalCost <= 1000 &&
+             data.discountedCost is int && data.discountedCost >= 0 && data.discountedCost <= 1000 &&
+             data.popular is bool &&
+             data.hot is bool &&
+             data.colorStartHex is int &&
+             data.colorEndHex is int &&
+             data.monogram is string && data.monogram.size() >= 1 && data.monogram.size() <= 6 &&
+             data.rewardPointsHint is int && data.rewardPointsHint >= 0 && data.rewardPointsHint <= 10000 &&
+             data.unlocked is bool &&
+             data.rewardClaimed is bool &&
+             data.customBox is bool &&
+             isValidStringList(data.completedTaskIds, 100) &&
+             isValidStringList(data.customTaskTitles, 30) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidWeeklyLog(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.accountEmail is string && data.accountEmail.size() >= 3 && data.accountEmail.size() <= 200 &&
+             data.tier is string && isValidTier(data.tier) &&
+             data.pointsWon is int && data.pointsWon >= 1 && data.pointsWon <= 100000 &&
+             data.weekId is string && data.weekId.size() >= 4 && data.weekId.size() <= 20 &&
+             data.note is string && data.note.size() <= 300 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidPromoDoc(data, userId, promoCode) {
+      return data.userId is string && data.userId == userId &&
+             data.code is string && isValidId(data.code) && data.code.size() >= 2 && data.code.size() <= 32 && data.code == promoCode &&
+             data.tokenReward is int && data.tokenReward >= 1 && data.tokenReward <= 1000 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    // --- User Profile Document ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'uid', 'tokenBalance', 'firstBoxFree', 'telegramHandle', 'telegramId',
+                         'telegramLinked', 'referralCode', 'invitesCount', 'lastDailyClaimMs',
+                         'lastWeeklyClaimedWeekId', 'darkMode', 'language',
+                         'completedBonusTaskIds', 'onboardingCompleted', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'uid', 'email', 'displayName', 'tokenBalance', 'firstBoxFree',
+                         'telegramHandle', 'telegramId', 'telegramLinked', 'referralCode',
+                         'invitesCount', 'lastDailyClaimMs', 'lastWeeklyClaimedWeekId',
+                         'darkMode', 'language', 'completedBonusTaskIds',
+                         'onboardingCompleted', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().uid == existing().uid &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Action: Update preferences / onboarding / identity display fields
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'email', 'displayName', 'darkMode', 'language', 'onboardingCompleted', 'updatedAt'
+                         ]) ||
+                         // Action: Update Telegram profile reference
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'telegramHandle', 'telegramId', 'telegramLinked', 'onboardingCompleted', 'updatedAt'
+                         ]) ||
+                         // Action: Update wallet balance, rewards, bonus tasks, or weekly claim state
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'tokenBalance', 'firstBoxFree', 'invitesCount', 'lastDailyClaimMs',
+                           'lastWeeklyClaimedWeekId', 'completedBonusTaskIds', 'updatedAt'
+                         ])
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // --- Subcollection: Tracked Play Points Profiles ---
+      match /trackedAccounts/{accountId} {
+        allow get: if isOwner(userId) && isValidId(accountId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(accountId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'email', 'displayName', 'tier', 'points', 'active', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'email', 'displayName', 'tier', 'points', 'active', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidTrackedAccount(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(accountId) &&
+                         isValidTrackedAccount(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           // Action: Switch active profile
+                           incoming().diff(existing()).affectedKeys().hasOnly(['active', 'updatedAt']) ||
+                           // Action: Update tracked profile points or metadata
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'displayName', 'tier', 'points', 'active', 'updatedAt'
+                           ])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(accountId);
+      }
+
+      // --- Subcollection: Quest Box States & Custom Boxes ---
+      match /boxStates/{boxId} {
+        allow get: if isOwner(userId) && isValidId(boxId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(boxId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'boxId', 'name', 'nameAr', 'packageName', 'category',
+                           'originalCost', 'discountedCost', 'popular', 'hot',
+                           'colorStartHex', 'colorEndHex', 'monogram', 'rewardPointsHint',
+                           'unlocked', 'rewardClaimed', 'customBox',
+                           'completedTaskIds', 'customTaskTitles', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'boxId', 'name', 'nameAr', 'packageName', 'category',
+                           'originalCost', 'discountedCost', 'popular', 'hot',
+                           'colorStartHex', 'colorEndHex', 'monogram', 'rewardPointsHint',
+                           'unlocked', 'rewardClaimed', 'customBox',
+                           'completedTaskIds', 'customTaskTitles', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidBoxState(incoming(), userId, boxId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(boxId) &&
+                         isValidBoxState(incoming(), userId, boxId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().boxId == existing().boxId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           // Action: Unlock box
+                           incoming().diff(existing()).affectedKeys().hasOnly(['unlocked', 'updatedAt']) ||
+                           // Action: Toggle completed quest tasks
+                           incoming().diff(existing()).affectedKeys().hasOnly(['completedTaskIds', 'updatedAt']) ||
+                           // Action: Claim completion reward
+                           incoming().diff(existing()).affectedKeys().hasOnly(['rewardClaimed', 'updatedAt'])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(boxId);
+      }
+
+      // --- Subcollection: Weekly Prize Logs ---
+      match /weeklyLogs/{logId} {
+        allow get: if isOwner(userId) && isValidId(logId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(logId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'accountEmail', 'tier', 'pointsWon', 'weekId', 'note', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'accountEmail', 'tier', 'pointsWon', 'weekId', 'note', 'createdAt'
+                         ]) &&
+                         isValidWeeklyLog(incoming(), userId);
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(logId);
+      }
+
+      // --- Subcollection: Redeemed Promo Codes ---
+      match /redeemedPromos/{promoCode} {
+        allow get: if isOwner(userId) && isValidId(promoCode);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(promoCode) &&
+                         incoming().keys().hasAll(['userId', 'code', 'tokenReward', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'code', 'tokenReward', 'createdAt']) &&
+                         isValidPromoDoc(incoming(), userId, promoCode);
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(promoCode);
+      }
+
+      // --- Subcollection: Custom Promo Codes ---
+      match /customPromos/{promoCode} {
+        allow get: if isOwner(userId) && isValidId(promoCode);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(promoCode) &&
+                         incoming().keys().hasAll(['userId', 'code', 'tokenReward', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'code', 'tokenReward', 'createdAt']) &&
+                         isValidPromoDoc(incoming(), userId, promoCode);
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(promoCode);
+      }
+    }
+
+    // --- Shared Bot-Synced Game Boxes Catalog (Read-only for clients; written by bot via Admin SDK) ---
+    match /botBoxes/{boxId} {
+      allow get: if isSignedIn() && isValidId(boxId);
+      allow list: if isSignedIn();
+      allow create, update, delete: if false;
+    }
+  }
+}

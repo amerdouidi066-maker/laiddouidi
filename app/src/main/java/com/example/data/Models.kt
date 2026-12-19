@@ -1,0 +1,142 @@
+package com.example.data
+
+import androidx.compose.ui.graphics.Color
+import com.example.ui.theme.TierBronze
+import com.example.ui.theme.TierDiamond
+import com.example.ui.theme.TierGold
+import com.example.ui.theme.TierPlatinum
+import com.example.ui.theme.TierSilver
+
+enum class AppLanguage(val code: String, val label: String, val nativeName: String) {
+    AR("ar", "AR", "العربية"),
+    EN("en", "EN", "English");
+
+    val isArabic: Boolean get() = this == AR
+}
+
+enum class PlayTier(
+    val key: String,
+    val labelEn: String,
+    val labelAr: String,
+    val color: Color,
+    val weeklyEligible: Boolean
+) {
+    BRONZE("BRONZE", "Bronze", "برونزي", TierBronze, false),
+    SILVER("SILVER", "Silver", "فضي", TierSilver, true),
+    GOLD("GOLD", "Gold", "ذهبي", TierGold, true),
+    PLATINUM("PLATINUM", "Platinum", "بلاتيني", TierPlatinum, true),
+    DIAMOND("DIAMOND", "Diamond", "ماسي", TierDiamond, true);
+
+    fun label(lang: AppLanguage): String = if (lang.isArabic) labelAr else labelEn
+
+    companion object {
+        fun fromKey(key: String): PlayTier = entries.firstOrNull { it.key.equals(key, ignoreCase = true) } ?: SILVER
+    }
+}
+
+enum class BoxFilter { ALL, POPULAR, READY }
+
+enum class MainTab { BOXES, WEEKLY, REWARDS, SETTINGS }
+
+data class BonusTaskItem(
+    val id: String,
+    val titleAr: String,
+    val titleEn: String,
+    val subtitleAr: String,
+    val subtitleEn: String,
+    val rewardTokens: Int,
+    val isCompleted: Boolean
+)
+
+data class LeaderboardEntry(
+    val rank: Int,
+    val name: String,
+    val invites: Int,
+    val isCurrentUser: Boolean = false
+)
+
+data class BoxWithTasks(
+    val box: QuestBoxEntity,
+    val tasks: List<QuestTaskEntity>,
+    val isFromBot: Boolean = false
+) {
+    val completedCount: Int get() = tasks.count { it.isCompleted }
+    val totalCount: Int get() = tasks.size
+    val allTasksDone: Boolean get() = tasks.isNotEmpty() && completedCount == totalCount
+}
+
+data class WeeklyCountdown(
+    val days: Long,
+    val hours: Long,
+    val minutes: Long,
+    val seconds: Long
+)
+
+data class QuestUiState(
+    val isLoaded: Boolean = false,
+    val onboardingCompleted: Boolean = false,
+    val isLinkingAccount: Boolean = false,
+    val isDarkMode: Boolean = false,
+    val language: AppLanguage = AppLanguage.AR,
+    val currentTab: MainTab = MainTab.BOXES,
+    val tokenBalance: Int = 6,
+    val firstBoxFree: Boolean = true,
+    val telegramHandle: String = "",
+    val telegramId: String = "",
+    val isTelegramLinked: Boolean = false,
+    val referralCode: String = "QH-7492",
+    val invitesCount: Int = 0,
+    val lastDailyClaimMs: Long = 0L,
+    val searchQuery: String = "",
+    val activeFilter: BoxFilter = BoxFilter.ALL,
+    val accounts: List<TrackedAccountEntity> = emptyList(),
+    val boxes: List<BoxWithTasks> = emptyList(),
+    val weeklyLogs: List<WeeklyLogEntity> = emptyList(),
+    val weeklyCountdown: WeeklyCountdown = WeeklyCountdown(0, 0, 0, 0),
+    val bonusTasks: List<BonusTaskItem> = emptyList(),
+    val leaderboard: List<LeaderboardEntry> = emptyList(),
+    val showAccountPicker: Boolean = false,
+    val pendingBoxAfterPick: QuestBoxEntity? = null,
+    val selectedBoxForDetailId: String? = null,
+    val showAddAccountDialog: Boolean = false,
+    val editingAccount: TrackedAccountEntity? = null,
+    val showAddCustomBoxDialog: Boolean = false,
+    val showLinkTelegramDialog: Boolean = false,
+    val showDeleteAllConfirm: Boolean = false,
+    val showCreatePromoDialog: Boolean = false,
+    val lastWeeklyClaimedWeekId: String = "",
+    val googleEmail: String = "",
+    val googleDisplayName: String = "",
+    val syncError: String? = null,
+    val botSyncedCount: Int = 0
+) {
+    val activeAccount: TrackedAccountEntity?
+        get() = accounts.firstOrNull { it.isActive } ?: accounts.firstOrNull()
+
+    val selectedBoxDetail: BoxWithTasks?
+        get() = selectedBoxForDetailId?.let { id -> boxes.firstOrNull { it.box.boxId == id } }
+
+    val filteredBoxes: List<BoxWithTasks>
+        get() = boxes.filter { item ->
+            val matchesQuery = if (searchQuery.isBlank()) true else {
+                item.box.name.contains(searchQuery, ignoreCase = true) ||
+                    item.box.nameAr.contains(searchQuery, ignoreCase = true) ||
+                    item.box.category.contains(searchQuery, ignoreCase = true)
+            }
+            val matchesFilter = when (activeFilter) {
+                BoxFilter.ALL -> true
+                BoxFilter.POPULAR -> item.box.isPopular
+                BoxFilter.READY -> item.box.isUnlocked || item.completedCount > 0
+            }
+            matchesQuery && matchesFilter
+        }
+
+    val readyCount: Int
+        get() = boxes.count { it.box.isUnlocked || it.completedCount > 0 }
+
+    val canClaimDaily: Boolean
+        get() = (System.currentTimeMillis() - lastDailyClaimMs) >= 86_400_000L
+
+    val dailyRemainingMs: Long
+        get() = (86_400_000L - (System.currentTimeMillis() - lastDailyClaimMs)).coerceAtLeast(0L)
+}

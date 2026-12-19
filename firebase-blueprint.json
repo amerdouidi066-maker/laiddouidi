@@ -1,0 +1,504 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user's Quest Helper profile, balance, and preferences.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "email": {
+          "type": "string",
+          "description": "Google account email address (private to owner)."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Google account display name."
+        },
+        "tokenBalance": {
+          "type": "integer",
+          "description": "Current in-app companion token balance."
+        },
+        "firstBoxFree": {
+          "type": "boolean",
+          "description": "Whether the user still has their first free box unlock."
+        },
+        "telegramHandle": {
+          "type": "string",
+          "description": "Optional linked Telegram handle."
+        },
+        "telegramId": {
+          "type": "string",
+          "description": "Optional linked Telegram numeric ID."
+        },
+        "telegramLinked": {
+          "type": "boolean",
+          "description": "Whether a Telegram profile reference is linked."
+        },
+        "referralCode": {
+          "type": "string",
+          "description": "User's referral share code."
+        },
+        "invitesCount": {
+          "type": "integer",
+          "description": "Number of referral shares recorded."
+        },
+        "lastDailyClaimMs": {
+          "type": "integer",
+          "description": "Epoch milliseconds of last daily check-in reward claim."
+        },
+        "lastWeeklyClaimedWeekId": {
+          "type": "string",
+          "description": "ISO UTC week identifier of the latest logged weekly prize."
+        },
+        "darkMode": {
+          "type": "boolean",
+          "description": "User's dark theme preference."
+        },
+        "language": {
+          "type": "string",
+          "enum": ["AR", "EN"],
+          "description": "Preferred UI language."
+        },
+        "completedBonusTaskIds": {
+          "type": "array",
+          "description": "Bounded list of completed bonus task IDs."
+        },
+        "onboardingCompleted": {
+          "type": "boolean",
+          "description": "Whether onboarding screen was completed."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on updates."
+        }
+      },
+      "required": [
+        "uid",
+        "tokenBalance",
+        "firstBoxFree",
+        "telegramHandle",
+        "telegramId",
+        "telegramLinked",
+        "referralCode",
+        "invitesCount",
+        "lastDailyClaimMs",
+        "lastWeeklyClaimedWeekId",
+        "darkMode",
+        "language",
+        "completedBonusTaskIds",
+        "onboardingCompleted",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TrackedAccount": {
+      "title": "TrackedAccount",
+      "description": "A Play Points tracking profile owned by the user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "email": {
+          "type": "string",
+          "description": "Tracked profile email label."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display label for the profile."
+        },
+        "tier": {
+          "type": "string",
+          "enum": ["BRONZE", "SILVER", "GOLD", "PLATINUM", "DIAMOND"],
+          "description": "Play Points tier."
+        },
+        "points": {
+          "type": "integer",
+          "description": "Tracked Play Points balance."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether this profile is currently active."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on updates."
+        }
+      },
+      "required": [
+        "userId",
+        "email",
+        "displayName",
+        "tier",
+        "points",
+        "active",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BoxState": {
+      "title": "BoxState",
+      "description": "User's unlocked state, completed task IDs, or custom quest box definition.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "boxId": {
+          "type": "string",
+          "description": "Stable box identifier matching the document ID."
+        },
+        "name": {
+          "type": "string",
+          "description": "English game name."
+        },
+        "nameAr": {
+          "type": "string",
+          "description": "Arabic game name."
+        },
+        "packageName": {
+          "type": "string",
+          "description": "Android package name reference."
+        },
+        "category": {
+          "type": "string",
+          "description": "Game category label."
+        },
+        "originalCost": {
+          "type": "integer",
+          "description": "Original token unlock cost."
+        },
+        "discountedCost": {
+          "type": "integer",
+          "description": "Discounted token unlock cost."
+        },
+        "popular": {
+          "type": "boolean",
+          "description": "Whether box is flagged popular."
+        },
+        "hot": {
+          "type": "boolean",
+          "description": "Whether box is flagged hot."
+        },
+        "colorStartHex": {
+          "type": "integer",
+          "description": "ARGB start gradient color."
+        },
+        "colorEndHex": {
+          "type": "integer",
+          "description": "ARGB end gradient color."
+        },
+        "monogram": {
+          "type": "string",
+          "description": "Short 1-3 character badge monogram."
+        },
+        "rewardPointsHint": {
+          "type": "integer",
+          "description": "Estimated points reward for completing the box."
+        },
+        "unlocked": {
+          "type": "boolean",
+          "description": "Whether the box checklist is unlocked."
+        },
+        "rewardClaimed": {
+          "type": "boolean",
+          "description": "Whether completion reward was logged."
+        },
+        "customBox": {
+          "type": "boolean",
+          "description": "Whether this box was created by the user."
+        },
+        "completedTaskIds": {
+          "type": "array",
+          "description": "Bounded list of checked task IDs."
+        },
+        "customTaskTitles": {
+          "type": "array",
+          "description": "Bounded list of user-authored task titles for custom boxes."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on updates."
+        }
+      },
+      "required": [
+        "userId",
+        "boxId",
+        "name",
+        "nameAr",
+        "packageName",
+        "category",
+        "originalCost",
+        "discountedCost",
+        "popular",
+        "hot",
+        "colorStartHex",
+        "colorEndHex",
+        "monogram",
+        "rewardPointsHint",
+        "unlocked",
+        "rewardClaimed",
+        "customBox",
+        "completedTaskIds",
+        "customTaskTitles",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WeeklyLog": {
+      "title": "WeeklyLog",
+      "description": "Logged Friday weekly prize entry.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "accountEmail": {
+          "type": "string",
+          "description": "Tracked profile email for this log."
+        },
+        "tier": {
+          "type": "string",
+          "enum": ["BRONZE", "SILVER", "GOLD", "PLATINUM", "DIAMOND"],
+          "description": "Tier when the prize was logged."
+        },
+        "pointsWon": {
+          "type": "integer",
+          "description": "Points logged from the weekly prize."
+        },
+        "weekId": {
+          "type": "string",
+          "description": "UTC week identifier (e.g. 2026-W51)."
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional note."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation."
+        }
+      },
+      "required": [
+        "userId",
+        "accountEmail",
+        "tier",
+        "pointsWon",
+        "weekId",
+        "note",
+        "createdAt"
+      ]
+    },
+    "RedeemedPromo": {
+      "title": "RedeemedPromo",
+      "description": "Record of a promo code redeemed by the user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "code": {
+          "type": "string",
+          "description": "Uppercase promo code."
+        },
+        "tokenReward": {
+          "type": "integer",
+          "description": "Token bonus awarded."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation."
+        }
+      },
+      "required": [
+        "userId",
+        "code",
+        "tokenReward",
+        "createdAt"
+      ]
+    },
+    "CustomPromo": {
+      "title": "CustomPromo",
+      "description": "User-created custom promo code stored in their workspace.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "code": {
+          "type": "string",
+          "description": "Uppercase promo code."
+        },
+        "tokenReward": {
+          "type": "integer",
+          "description": "Token reward configured by the user."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation."
+        }
+      },
+      "required": [
+        "userId",
+        "code",
+        "tokenReward",
+        "createdAt"
+      ]
+    },
+    "BotBox": {
+      "title": "BotBox",
+      "description": "Shared quest game box published from the Telegram bot backend into Firestore.",
+      "type": "object",
+      "properties": {
+        "boxId": {
+          "type": "string",
+          "description": "Unique box identifier matching the document ID."
+        },
+        "name": {
+          "type": "string",
+          "description": "English game name."
+        },
+        "nameAr": {
+          "type": "string",
+          "description": "Arabic game name."
+        },
+        "packageName": {
+          "type": "string",
+          "description": "Android package name."
+        },
+        "category": {
+          "type": "string",
+          "description": "Game category label."
+        },
+        "originalCost": {
+          "type": "integer",
+          "description": "Original token cost."
+        },
+        "discountedCost": {
+          "type": "integer",
+          "description": "Discounted token cost."
+        },
+        "popular": {
+          "type": "boolean",
+          "description": "Whether box is featured as popular."
+        },
+        "hot": {
+          "type": "boolean",
+          "description": "Whether box is flagged hot."
+        },
+        "colorStartHex": {
+          "type": "integer",
+          "description": "ARGB start gradient color."
+        },
+        "colorEndHex": {
+          "type": "integer",
+          "description": "ARGB end gradient color."
+        },
+        "monogram": {
+          "type": "string",
+          "description": "Short 1-6 character monogram."
+        },
+        "rewardPointsHint": {
+          "type": "integer",
+          "description": "Estimated points reward."
+        },
+        "taskTitles": {
+          "type": "array",
+          "description": "Quest task titles synced from the bot."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether box is currently visible in the app catalog."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via Admin SDK or FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via Admin SDK or FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "boxId",
+        "name",
+        "nameAr",
+        "packageName",
+        "category",
+        "originalCost",
+        "discountedCost",
+        "popular",
+        "hot",
+        "colorStartHex",
+        "colorEndHex",
+        "monogram",
+        "rewardPointsHint",
+        "taskTitles",
+        "active",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated user's Quest Helper profile and synced preferences."
+    },
+    "/users/{userId}/trackedAccounts/{accountId}": {
+      "schema": { "$ref": "#/entities/TrackedAccount" },
+      "description": "User's saved Play Points tracking profiles."
+    },
+    "/users/{userId}/boxStates/{boxId}": {
+      "schema": { "$ref": "#/entities/BoxState" },
+      "description": "User's unlocked quest boxes, checked tasks, and custom game boxes."
+    },
+    "/users/{userId}/weeklyLogs/{logId}": {
+      "schema": { "$ref": "#/entities/WeeklyLog" },
+      "description": "User's logged weekly Friday prize entries."
+    },
+    "/users/{userId}/redeemedPromos/{promoCode}": {
+      "schema": { "$ref": "#/entities/RedeemedPromo" },
+      "description": "Promo codes redeemed by the user."
+    },
+    "/users/{userId}/customPromos/{promoCode}": {
+      "schema": { "$ref": "#/entities/CustomPromo" },
+      "description": "Custom promo codes created by the user."
+    },
+    "/botBoxes/{boxId}": {
+      "schema": { "$ref": "#/entities/BotBox" },
+      "description": "Read-only for app clients; populated by the Telegram bot backend via Firebase Admin SDK."
+    }
+  }
+}

@@ -1,0 +1,21 @@
+<resources>
+    <string name="app_name">𝑸𝒖𝒆𝒔𝒕 𝑽𝒂𝒖𝒍𝒕 🖤</string>
+    <string name="tab_boxes">Boxes</string>
+    <string name="tab_weekly">Weekly</string>
+    <string name="tab_rewards">Rewards</string>
+    <string name="tab_settings">Settings</string>
+    <string name="beta_badge">BETA</string>
+    <string name="cd_app_logo">Quest Vault Logo</string>
+    <string name="cd_toggle_theme">Toggle dark or light theme</string>
+    <string name="cd_switch_account">Switch active account</string>
+    <string name="cd_delete_account">Delete account</string>
+    <string name="cd_edit_account">Edit account tier and points</string>
+    <string name="cd_quest_chest">Game quest treasure chest illustration</string>
+    <string name="cd_weekly_trophy">Weekly prize trophy illustration</string>
+    <string name="cd_rewards_gift">Rewards gift box illustration</string>
+    <string name="cd_search">Search game boxes</string>
+    <string name="cd_clear_search">Clear search</string>
+    <string name="cd_copy_code">Copy code</string>
+    <string name="cd_share_code">Share referral code</string>
+    <string name="cd_open_play">Open Google Play</string>
+</resources>

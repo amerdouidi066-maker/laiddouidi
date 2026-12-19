@@ -1,0 +1,393 @@
+package com.example
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.credentials.CredentialManager
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.data.AppLanguage
+import com.example.data.MainTab
+import com.example.data.PreferenceStore
+import com.example.data.firebase.QuestCloudRepository
+import com.example.ui.auth.attemptAutoSignIn
+import com.example.ui.auth.signOut
+import com.example.ui.components.AccountPickerDialog
+import com.example.ui.components.AddAccountDialog
+import com.example.ui.components.AddCustomBoxDialog
+import com.example.ui.components.BoxDetailDialog
+import com.example.ui.components.ConfirmDeleteAllDialog
+import com.example.ui.components.CreatePromoDialog
+import com.example.ui.components.EditAccountDialog
+import com.example.ui.components.GoogleLinkingSessionDialog
+import com.example.ui.components.LinkTelegramDialog
+import com.example.ui.components.QuestBottomNavBar
+import com.example.ui.components.TopHeaderBar
+import com.example.ui.screens.AuthScreen
+import com.example.ui.screens.BoxesScreen
+import com.example.ui.screens.OnboardingScreen
+import com.example.ui.screens.RewardsScreen
+import com.example.ui.screens.SettingsScreen
+import com.example.ui.screens.WeeklyScreen
+import com.example.ui.theme.QuestHelperTheme
+import com.example.ui.theme.QuestTheme
+import com.example.ui.viewmodel.QuestViewModel
+import com.google.firebase.Firebase
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.auth.auth
+import kotlinx.coroutines.launch
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            QuestHelperRoot()
+        }
+    }
+}
+
+@Composable
+fun QuestHelperRoot() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val prefs = remember(context) { PreferenceStore(context.applicationContext) }
+    val credentialManager = remember(context) { CredentialManager.create(context) }
+
+    var currentUser by remember { mutableStateOf<FirebaseUser?>(Firebase.auth.currentUser) }
+    var authLanguage by remember { mutableStateOf(prefs.language) }
+    var authDarkMode by remember { mutableStateOf(prefs.isDarkMode) }
+
+    DisposableEffect(Unit) {
+        val listener = FirebaseAuth.AuthStateListener { auth ->
+            currentUser = auth.currentUser
+        }
+        Firebase.auth.addAuthStateListener(listener)
+        onDispose {
+            Firebase.auth.removeAuthStateListener(listener)
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        if (currentUser == null) {
+            attemptAutoSignIn(
+                context = context,
+                credentialManager = credentialManager,
+                onAuthSuccess = { currentUser = Firebase.auth.currentUser },
+                onUnauthenticated = {},
+                scope = scope
+            )
+        }
+    }
+
+    val activeUser = currentUser
+    if (activeUser == null) {
+        val layoutDirection = if (authLanguage.isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
+        CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
+            QuestHelperTheme(
+                darkTheme = authDarkMode,
+                isArabic = authLanguage.isArabic
+            ) {
+                Scaffold(
+                    containerColor = QuestTheme.colors.background,
+                    contentWindowInsets = WindowInsets.safeDrawing
+                ) { innerPadding ->
+                    AuthScreen(
+                        language = authLanguage,
+                        isDarkMode = authDarkMode,
+                        onToggleLanguage = {
+                            val next = if (authLanguage == AppLanguage.AR) AppLanguage.EN else AppLanguage.AR
+                            prefs.language = next
+                            authLanguage = next
+                        },
+                        onToggleTheme = {
+                            val next = !authDarkMode
+                            prefs.isDarkMode = next
+                            authDarkMode = next
+                        },
+                        onAuthSuccess = {
+                            currentUser = Firebase.auth.currentUser
+                        },
+                        modifier = Modifier.padding(innerPadding)
+                    )
+                }
+            }
+        }
+    } else {
+        val uid = activeUser.uid
+        key(uid) {
+            val viewModel: QuestViewModel = viewModel(
+                key = uid,
+                factory = viewModelFactory {
+                    initializer {
+                        QuestViewModel(
+                            uid = uid,
+                            userEmail = activeUser.email,
+                            userDisplayName = activeUser.displayName,
+                            cloudRepo = QuestCloudRepository(context.applicationContext),
+                            prefs = prefs
+                        )
+                    }
+                }
+            )
+            QuestHelperApp(
+                viewModel = viewModel,
+                onSignOut = {
+                    signOut(
+                        credentialManager = credentialManager,
+                        scope = scope,
+                        onSignOutComplete = {
+                            currentUser = null
+                            authLanguage = prefs.language
+                            authDarkMode = prefs.isDarkMode
+                        }
+                    )
+                }
+            )
+        }
+    }
+}
+
+@Composable
+fun QuestHelperApp(
+    viewModel: QuestViewModel,
+    onSignOut: () -> Unit
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(Unit) {
+        viewModel.messages.collect { message ->
+            snackbarHostState.showSnackbar(message)
+        }
+    }
+
+    val layoutDirection = if (state.language.isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
+
+    CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
+        QuestHelperTheme(
+            darkTheme = state.isDarkMode,
+            isArabic = state.language.isArabic
+        ) {
+            val qc = QuestTheme.colors
+
+            if (!state.onboardingCompleted) {
+                Scaffold(
+                    containerColor = qc.background,
+                    contentWindowInsets = WindowInsets.safeDrawing,
+                    snackbarHost = { SnackbarHost(snackbarHostState) }
+                ) { innerPadding ->
+                    OnboardingScreen(
+                        state = state,
+                        onToggleLanguage = viewModel::toggleLanguage,
+                        onToggleTheme = viewModel::toggleDarkMode,
+                        onLinkTelegram = { handle, id ->
+                            viewModel.linkTelegram(handle, id, finishOnboarding = true)
+                        },
+                        onSkip = viewModel::skipOnboarding,
+                        modifier = Modifier.padding(innerPadding)
+                    )
+                }
+            } else {
+                BackHandler(enabled = state.currentTab != MainTab.BOXES) {
+                    viewModel.selectTab(MainTab.BOXES)
+                }
+
+                Scaffold(
+                    containerColor = qc.background,
+                    snackbarHost = { SnackbarHost(snackbarHostState) },
+                    topBar = {
+                        TopHeaderBar(
+                            language = state.language,
+                            tokenBalance = state.tokenBalance,
+                            isDarkMode = state.isDarkMode,
+                            showBalance = true,
+                            onToggleLanguage = viewModel::toggleLanguage,
+                            onToggleTheme = viewModel::toggleDarkMode,
+                            modifier = Modifier.statusBarsPadding()
+                        )
+                    },
+                    bottomBar = {
+                        QuestBottomNavBar(
+                            currentTab = state.currentTab,
+                            language = state.language,
+                            onSelectTab = viewModel::selectTab
+                        )
+                    }
+                ) { innerPadding ->
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(innerPadding)
+                    ) {
+                        Crossfade(targetState = state.currentTab, label = "tab_switch") { tab ->
+                            when (tab) {
+                                MainTab.BOXES -> BoxesScreen(
+                                    state = state,
+                                    onSwitchAccountClick = {
+                                        if (state.accounts.isEmpty()) {
+                                            viewModel.showAddAccountDialog(true)
+                                        } else {
+                                            viewModel.showAccountPicker(true)
+                                        }
+                                    },
+                                    onSearchChange = viewModel::onSearchQueryChange,
+                                    onFilterChange = viewModel::setFilter,
+                                    onBoxClick = { boxItem -> viewModel.onBoxActionClicked(boxItem.box) },
+                                    onAddCustomBoxClick = { viewModel.showAddCustomBoxDialog(true) }
+                                )
+
+                                MainTab.WEEKLY -> WeeklyScreen(
+                                    state = state,
+                                    onSwitchAccountClick = {
+                                        if (state.accounts.isEmpty()) {
+                                            viewModel.showAddAccountDialog(true)
+                                        } else {
+                                            viewModel.showAccountPicker(true)
+                                        }
+                                    },
+                                    onLogWeeklyPrize = viewModel::logWeeklyPrize,
+                                    onDeleteLog = viewModel::deleteWeeklyLog
+                                )
+
+                                MainTab.REWARDS -> RewardsScreen(
+                                    state = state,
+                                    onClaimDaily = viewModel::claimDailyReward,
+                                    onRedeemPromo = viewModel::redeemPromo,
+                                    onOpenCreatePromo = { viewModel.showCreatePromoDialog(true) },
+                                    onShareReferral = viewModel::recordReferralShared,
+                                    onNotify = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } }
+                                )
+
+                                MainTab.SETTINGS -> SettingsScreen(
+                                    state = state,
+                                    onActivateAccount = viewModel::activateAccount,
+                                    onEditAccount = viewModel::startEditingAccount,
+                                    onDeleteAccount = viewModel::deleteAccount,
+                                    onDeleteAllAccounts = { viewModel.showDeleteAllConfirm(true) },
+                                    onAddAccount = { viewModel.showAddAccountDialog(true) },
+                                    onLinkTelegramClick = { viewModel.setShowLinkTelegramDialog(true) },
+                                    onUnlinkTelegram = viewModel::unlinkTelegram,
+                                    onSetDarkMode = viewModel::setDarkMode,
+                                    onSetLanguage = viewModel::setLanguage,
+                                    onReplayOnboarding = viewModel::openOnboarding,
+                                    onSignOut = onSignOut
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (state.showAccountPicker) {
+                AccountPickerDialog(
+                    accounts = state.accounts,
+                    pendingBox = state.pendingBoxAfterPick,
+                    language = state.language,
+                    isFirstFree = state.firstBoxFree,
+                    onSelectAccount = viewModel::activateAccount,
+                    onAddAccount = {
+                        viewModel.showAccountPicker(false, pendingBox = state.pendingBoxAfterPick)
+                        viewModel.showAddAccountDialog(true)
+                    },
+                    onDismiss = { viewModel.showAccountPicker(false) }
+                )
+            }
+
+            if (state.showAddAccountDialog) {
+                AddAccountDialog(
+                    language = state.language,
+                    onSave = viewModel::addAccount,
+                    onDismiss = { viewModel.showAddAccountDialog(false) }
+                )
+            }
+
+            state.editingAccount?.let { editing ->
+                EditAccountDialog(
+                    account = editing,
+                    language = state.language,
+                    onSave = { name, tier, pts -> viewModel.updateAccount(editing, name, tier, pts) },
+                    onDismiss = viewModel::dismissEditingAccount
+                )
+            }
+
+            state.selectedBoxDetail?.let { detail ->
+                BoxDetailDialog(
+                    boxWithTasks = detail,
+                    language = state.language,
+                    onToggleTask = viewModel::toggleTask,
+                    onClaimReward = { viewModel.claimBoxReward(detail) },
+                    onDismiss = viewModel::closeBoxDetail
+                )
+            }
+
+            if (state.showAddCustomBoxDialog) {
+                AddCustomBoxDialog(
+                    language = state.language,
+                    onSave = viewModel::addCustomBox,
+                    onDismiss = { viewModel.showAddCustomBoxDialog(false) }
+                )
+            }
+
+            if (state.showLinkTelegramDialog) {
+                LinkTelegramDialog(
+                    currentHandle = state.telegramHandle,
+                    currentId = state.telegramId,
+                    language = state.language,
+                    onSave = { handle, id -> viewModel.linkTelegram(handle, id, finishOnboarding = false) },
+                    onDismiss = { viewModel.setShowLinkTelegramDialog(false) }
+                )
+            }
+
+            if (state.showCreatePromoDialog) {
+                CreatePromoDialog(
+                    language = state.language,
+                    onSave = viewModel::createCustomPromo,
+                    onDismiss = { viewModel.showCreatePromoDialog(false) }
+                )
+            }
+
+            if (state.showDeleteAllConfirm) {
+                ConfirmDeleteAllDialog(
+                    language = state.language,
+                    onConfirm = viewModel::deleteAllAccounts,
+                    onDismiss = { viewModel.showDeleteAllConfirm(false) }
+                )
+            }
+
+            if (state.isLinkingAccount) {
+                GoogleLinkingSessionDialog(language = state.language)
+            }
+        }
+    }
+}
