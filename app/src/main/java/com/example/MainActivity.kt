@@ -525,9 +525,11 @@ fun QuestHelperApp(
                     is AdUnlockRequest.BoxUnlock -> state.boxAdProgress[adRequest.box.boxId] ?: 0
                     is AdUnlockRequest.WeeklyPrize -> 0
                 }
-                val unitIdRes = when (adRequest) {
-                    is AdUnlockRequest.BoxUnlock -> R.string.admob_rewarded_box_unit_id
-                    is AdUnlockRequest.WeeklyPrize -> R.string.admob_rewarded_weekly_unit_id
+                val (applovinUnitRes, admobUnitRes) = when (adRequest) {
+                    is AdUnlockRequest.BoxUnlock ->
+                        R.string.applovin_rewarded_box_unit_id to R.string.admob_rewarded_box_unit_id
+                    is AdUnlockRequest.WeeklyPrize ->
+                        R.string.applovin_rewarded_weekly_unit_id to R.string.admob_rewarded_weekly_unit_id
                 }
                 AdUnlockDialog(
                     request = adRequest,
@@ -539,7 +541,8 @@ fun QuestHelperApp(
                         if (activity != null) {
                             RewardedAdManager.loadAndShow(
                                 activity = activity,
-                                adUnitId = context.getString(unitIdRes),
+                                applovinUnitId = context.getString(applovinUnitRes),
+                                fallbackAdmobUnitId = context.getString(admobUnitRes),
                                 onEarnedReward = viewModel::onAdRewardEarned,
                                 onDismissedWithoutReward = viewModel::onAdDismissedWithoutReward
                             )

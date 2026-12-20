@@ -7,13 +7,20 @@
         </trust-anchors>
     </base-config>
 
-    <!-- Enforce strict HTTPS/TLS on Firebase and Google APIs -->
+    <!-- Enforce strict HTTPS/TLS on Firebase, Google, and AppLovin APIs -->
     <domain-config cleartextTrafficPermitted="false">
         <domain includeSubdomains="true">googleapis.com</domain>
         <domain includeSubdomains="true">firebaseio.com</domain>
         <domain includeSubdomains="true">firebaseapp.com</domain>
         <domain includeSubdomains="true">googleusercontent.com</domain>
         <domain includeSubdomains="true">gstatic.com</domain>
+        <domain includeSubdomains="true">applovin.com</domain>
+        <domain includeSubdomains="true">applvn.com</domain>
+        <domain includeSubdomains="true">applovin-media.com</domain>
+        <domain includeSubdomains="true">startappservice.com</domain>
+        <domain includeSubdomains="true">startappexchange.com</domain>
+        <domain includeSubdomains="true">start.io</domain>
+        <domain includeSubdomains="true">startio.com</domain>
         <trust-anchors>
             <certificates src="system" />
         </trust-anchors>

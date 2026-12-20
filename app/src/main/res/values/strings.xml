@@ -23,4 +23,10 @@
     <string name="admob_app_id" translatable="false">ca-app-pub-3940256099942544~3347511713</string>
     <string name="admob_rewarded_box_unit_id" translatable="false">ca-app-pub-3940256099942544/5224354917</string>
     <string name="admob_rewarded_weekly_unit_id" translatable="false">ca-app-pub-3940256099942544/5224354917</string>
+    <!-- Primary: AppLovin MAX SDK keys (paste real keys from dash.applovin.com to activate real AppLovin ads) -->
+    <string name="applovin_sdk_key" translatable="false"></string>
+    <string name="applovin_rewarded_box_unit_id" translatable="false"></string>
+    <string name="applovin_rewarded_weekly_unit_id" translatable="false"></string>
+    <!-- Tier 1 Primary: Start.io App ID ($50 min PayPal payout; paste real ID from portal.start.io) -->
+    <string name="startio_app_id" translatable="false"></string>
 </resources>

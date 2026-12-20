@@ -49,3 +49,5 @@
 -dontwarn org.conscrypt.**
 -dontwarn org.openjsse.**
 -dontwarn org.bouncycastle.**
+-dontwarn com.applovin.**
+-dontwarn com.startapp.**
