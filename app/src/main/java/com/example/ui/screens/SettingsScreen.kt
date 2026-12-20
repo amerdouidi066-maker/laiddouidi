@@ -466,7 +466,7 @@ fun SettingsScreen(
                                 color = qc.textPrimary
                             )
                             Text(
-                                text = if (lang.isArabic) "اربط معرّف تيليجرام لحفظ ملفك" else "Link your Telegram handle",
+                                text = if (lang.isArabic) "اربط حسابك عبر @ce_starsbot بخطوة واحدة" else "Pair securely via @ce_starsbot",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = qc.textSecondary
                             )

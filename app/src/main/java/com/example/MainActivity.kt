@@ -6,9 +6,12 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -35,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -58,8 +62,8 @@ import com.example.ui.components.ConfirmDeleteAllDialog
 import com.example.ui.components.CreatePromoDialog
 import com.example.ui.components.EditAccountDialog
 import com.example.ui.components.GoogleLinkingSessionDialog
-import com.example.ui.components.LinkTelegramDialog
 import com.example.ui.components.QuestBottomNavBar
+import com.example.ui.components.TelegramVaultLinkDialog
 import com.example.ui.components.TopHeaderBar
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.BoxesScreen
@@ -73,6 +77,7 @@ import com.example.ui.theme.QuestHelperTheme
 import com.example.ui.theme.QuestTheme
 import com.example.ui.viewmodel.QuestViewModel
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.auth
@@ -83,7 +88,6 @@ import kotlinx.coroutines.withContext
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        RewardedAdManager.initialize(this)
         enableEdgeToEdge()
         setContent {
             QuestHelperRoot()
@@ -96,18 +100,73 @@ fun QuestHelperRoot() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val prefs = remember(context) { PreferenceStore(context.applicationContext) }
-    val credentialManager = remember(context) { CredentialManager.create(context) }
-
-    var currentUser by remember { mutableStateOf<FirebaseUser?>(Firebase.auth.currentUser) }
     var authLanguage by remember { mutableStateOf(prefs.language) }
     var authDarkMode by remember { mutableStateOf(prefs.isDarkMode) }
     var securityReport by remember { mutableStateOf<SecurityReport?>(null) }
     var tamperWarningDismissed by remember { mutableStateOf(false) }
 
+    val firebaseReady = remember(context) {
+        runCatching {
+            FirebaseApp.getApps(context.applicationContext).isNotEmpty() ||
+                FirebaseApp.initializeApp(context.applicationContext) != null
+        }.getOrDefault(false)
+    }
+
     LaunchedEffect(context) {
-        securityReport = withContext(Dispatchers.IO) {
-            SecurityGuard.inspect(context)
+        withContext(Dispatchers.IO) {
+            RewardedAdManager.initialize(context.applicationContext)
+            securityReport = SecurityGuard.inspect(context)
         }
+    }
+
+    if (!firebaseReady) {
+        val isAr = authLanguage.isArabic
+        QuestHelperTheme(darkTheme = authDarkMode, isArabic = isAr) {
+            Scaffold(
+                containerColor = QuestTheme.colors.background,
+                contentWindowInsets = WindowInsets.safeDrawing
+            ) { innerPadding ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        .padding(24.dp),
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Warning,
+                        contentDescription = null,
+                        tint = QuestTheme.colors.danger
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        text = if (isAr) {
+                            "تعذّر تهيئة Firebase في هذا البناء"
+                        } else {
+                            "Firebase failed to initialize in this build"
+                        },
+                        color = QuestTheme.colors.textPrimary
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = if (isAr) {
+                            "تأكد من وجود ملف app/google-services.json الصحيح في مستودع GitHub ثم أعد البناء."
+                        } else {
+                            "Make sure a valid app/google-services.json file exists in the repository and rebuild."
+                        },
+                        color = QuestTheme.colors.textSecondary
+                    )
+                }
+            }
+        }
+        return
+    }
+
+    val credentialManager = remember(context) {
+        runCatching { CredentialManager.create(context) }.getOrNull()
+    }
+    var currentUser by remember {
+        mutableStateOf<FirebaseUser?>(runCatching { Firebase.auth.currentUser }.getOrNull())
     }
 
     DisposableEffect(Unit) {
@@ -121,7 +180,7 @@ fun QuestHelperRoot() {
     }
 
     LaunchedEffect(Unit) {
-        if (currentUser == null) {
+        if (currentUser == null && credentialManager != null) {
             attemptAutoSignIn(
                 context = context,
                 credentialManager = credentialManager,
@@ -185,15 +244,21 @@ fun QuestHelperRoot() {
             QuestHelperApp(
                 viewModel = viewModel,
                 onSignOut = {
-                    signOut(
-                        credentialManager = credentialManager,
-                        scope = scope,
-                        onSignOutComplete = {
-                            currentUser = null
-                            authLanguage = prefs.language
-                            authDarkMode = prefs.isDarkMode
-                        }
-                    )
+                    val cm = credentialManager
+                    if (cm != null) {
+                        signOut(
+                            credentialManager = cm,
+                            scope = scope,
+                            onSignOutComplete = {
+                                currentUser = null
+                                authLanguage = prefs.language
+                                authDarkMode = prefs.isDarkMode
+                            }
+                        )
+                    } else {
+                        Firebase.auth.signOut()
+                        currentUser = null
+                    }
                 }
             )
         }
@@ -422,11 +487,15 @@ fun QuestHelperApp(
             }
 
             if (state.showLinkTelegramDialog) {
-                LinkTelegramDialog(
+                TelegramVaultLinkDialog(
+                    pairingState = state.telegramPairingState,
                     currentHandle = state.telegramHandle,
                     currentId = state.telegramId,
                     language = state.language,
-                    onSave = { handle, id -> viewModel.linkTelegram(handle, id, finishOnboarding = false) },
+                    onStartPairing = viewModel::startTelegramBotPairing,
+                    onCancelPairing = viewModel::cancelTelegramBotPairing,
+                    onSaveManual = { handle, id -> viewModel.linkTelegram(handle, id, finishOnboarding = false) },
+                    onNotify = viewModel::notifyMessage,
                     onDismiss = { viewModel.setShowLinkTelegramDialog(false) }
                 )
             }

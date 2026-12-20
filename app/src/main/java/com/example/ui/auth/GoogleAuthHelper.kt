@@ -157,7 +157,15 @@ fun onGoogleSignInClicked(
             throw e
         } catch (e: Exception) {
             Log.e("Auth", "Google Sign-In failed", e)
-            onAuthError(e.localizedMessage ?: "Sign in failed")
+            val raw = e.localizedMessage.orEmpty()
+            val friendly = when {
+                raw.contains("10") || raw.contains("DEVELOPER_ERROR", ignoreCase = true) ->
+                    "تعذّر التحقق من بصمة التطبيق (SHA-1). أضف SHA-1 من GitHub Actions إلى Firebase Console."
+                raw.contains("no credential", ignoreCase = true) ->
+                    "لا يوجد حساب Google متاح على الجهاز حالياً. أضف حساب Google في إعدادات الهاتف ثم حاول مجدداً."
+                else -> raw.ifBlank { "Sign in failed" }
+            }
+            onAuthError(friendly)
         }
     }
 }

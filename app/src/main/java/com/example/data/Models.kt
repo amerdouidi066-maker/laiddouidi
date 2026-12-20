@@ -43,6 +43,23 @@ sealed class AdUnlockRequest(val requiredAds: Int) {
     data class WeeklyPrize(val pointsWon: Int, val note: String) : AdUnlockRequest(requiredAds = 1)
 }
 
+object TelegramBotConfig {
+    const val BOT_USERNAME = "ce_starsbot"
+    const val BOT_HANDLE = "@ce_starsbot"
+
+    fun buildDeepLink(pairingCode: String): String =
+        "https://t.me/$BOT_USERNAME?start=link_$pairingCode"
+}
+
+sealed class TelegramPairingState {
+    data object Idle : TelegramPairingState()
+    data object Creating : TelegramPairingState()
+    data class Waiting(val code: String, val deepLink: String) : TelegramPairingState()
+    data class Approved(val handle: String, val telegramId: String) : TelegramPairingState()
+    data object Rejected : TelegramPairingState()
+    data class Error(val messageAr: String, val messageEn: String) : TelegramPairingState()
+}
+
 data class BonusTaskItem(
     val id: String,
     val titleAr: String,
@@ -115,7 +132,8 @@ data class QuestUiState(
     val syncError: String? = null,
     val botSyncedCount: Int = 0,
     val pendingAdRequest: AdUnlockRequest? = null,
-    val boxAdProgress: Map<String, Int> = emptyMap()
+    val boxAdProgress: Map<String, Int> = emptyMap(),
+    val telegramPairingState: TelegramPairingState = TelegramPairingState.Idle
 ) {
     val activeAccount: TrackedAccountEntity?
         get() = accounts.firstOrNull { it.isActive } ?: accounts.firstOrNull()

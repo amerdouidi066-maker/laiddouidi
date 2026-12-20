@@ -293,5 +293,30 @@ service cloud.firestore {
       allow list: if isSignedIn();
       allow create, update, delete: if false;
     }
+
+    // --- Telegram Bot One-Time Pairing Requests (Owner creates/reads/deletes; Bot Admin SDK approves) ---
+    match /telegramLinkRequests/{code} {
+      allow get: if isSignedIn() && isValidId(code) &&
+                    (resource == null || resource.data.userId == request.auth.uid);
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidId(code) &&
+                       incoming().keys().hasAll([
+                         'userId', 'code', 'status', 'telegramId', 'telegramHandle', 'createdAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'code', 'status', 'telegramId', 'telegramHandle', 'createdAt'
+                       ]) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().code == code &&
+                       incoming().status == 'pending' &&
+                       incoming().telegramId == '' &&
+                       incoming().telegramHandle == '' &&
+                       isValidTimestamp(incoming().createdAt);
+
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(code) && existing().userId == request.auth.uid;
+    }
   }
 }

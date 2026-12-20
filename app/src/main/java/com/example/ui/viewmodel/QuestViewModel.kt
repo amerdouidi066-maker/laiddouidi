@@ -16,6 +16,8 @@ import com.example.data.QuestBoxEntity
 import com.example.data.QuestTaskEntity
 import com.example.data.QuestUiState
 import com.example.data.SeedData
+import com.example.data.TelegramBotConfig
+import com.example.data.TelegramPairingState
 import com.example.data.TrackedAccountEntity
 import com.example.data.WeeklyCountdown
 import com.example.data.WeeklyLogEntity
@@ -28,6 +30,7 @@ import com.example.data.firebase.UserProfileDoc
 import com.example.data.firebase.WeeklyLogDoc
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,6 +42,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.security.SecureRandom
 import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
@@ -96,6 +100,8 @@ class QuestViewModel(
     private var initialProfileReady: Boolean = false
     private var didCheckInitialAccount: Boolean = false
     private var linkingDismissScheduled: Boolean = false
+    private var pairingJob: Job? = null
+    private var activePairingCode: String? = null
 
     init {
         // Safety fallback so a slow/offline network never traps the user on the linking dialog.
@@ -575,7 +581,98 @@ class QuestViewModel(
     }
 
     fun setShowLinkTelegramDialog(show: Boolean) {
+        if (!show) cancelTelegramBotPairing()
         _uiState.update { it.copy(showLinkTelegramDialog = show) }
+    }
+
+    fun startTelegramBotPairing() {
+        cancelTelegramBotPairing()
+        val bytes = ByteArray(6)
+        SecureRandom().nextBytes(bytes)
+        val code = "qv_" + bytes.joinToString("") { "%02x".format(it) }
+        val deepLink = TelegramBotConfig.buildDeepLink(code)
+        activePairingCode = code
+        _uiState.update { it.copy(telegramPairingState = TelegramPairingState.Creating) }
+
+        pairingJob = viewModelScope.launch {
+            cloudRepo.createTelegramLinkRequest(code).onFailure { err ->
+                activePairingCode = null
+                _uiState.update {
+                    it.copy(
+                        telegramPairingState = TelegramPairingState.Error(
+                            messageAr = "تعذّر إنشاء رمز الربط. تأكد من الاتصال بالإنترنت ونشر قواعد Firestore.",
+                            messageEn = "Could not create pairing code. Check connection and Firestore rules."
+                        )
+                    )
+                }
+                toastError(err)
+                return@launch
+            }
+
+            _uiState.update {
+                it.copy(telegramPairingState = TelegramPairingState.Waiting(code, deepLink))
+            }
+
+            cloudRepo.observeTelegramLinkRequest(code)
+                .catch {
+                    _uiState.update { state ->
+                        if (state.telegramPairingState is TelegramPairingState.Waiting) {
+                            state.copy(
+                                telegramPairingState = TelegramPairingState.Error(
+                                    messageAr = "انقطع الاتصال أثناء انتظار تأكيد البوت.",
+                                    messageEn = "Connection lost while waiting for bot confirmation."
+                                )
+                            )
+                        } else state
+                    }
+                }
+                .collect { doc ->
+                    when (doc?.status) {
+                        "approved" -> {
+                            val handle = doc.telegramHandle.ifBlank { "@tg_user" }
+                            val tgId = doc.telegramId
+                            activePairingCode = null
+                            _uiState.update {
+                                it.copy(
+                                    telegramHandle = handle,
+                                    telegramId = tgId,
+                                    isTelegramLinked = true,
+                                    telegramPairingState = TelegramPairingState.Approved(handle, tgId)
+                                )
+                            }
+                            toast(
+                                "تم توثيق حسابك مع ${TelegramBotConfig.BOT_HANDLE} بنجاح!",
+                                "Verified with ${TelegramBotConfig.BOT_HANDLE}!"
+                            )
+                            cloudRepo.deleteTelegramLinkRequest(code)
+                        }
+                        "rejected" -> {
+                            activePairingCode = null
+                            _uiState.update {
+                                it.copy(telegramPairingState = TelegramPairingState.Rejected)
+                            }
+                            cloudRepo.deleteTelegramLinkRequest(code)
+                        }
+                    }
+                }
+        }
+    }
+
+    fun cancelTelegramBotPairing() {
+        pairingJob?.cancel()
+        pairingJob = null
+        val pendingCode = activePairingCode
+        activePairingCode = null
+        if (pendingCode != null) {
+            viewModelScope.launch {
+                cloudRepo.deleteTelegramLinkRequest(pendingCode)
+            }
+        }
+        _uiState.update { it.copy(telegramPairingState = TelegramPairingState.Idle) }
+    }
+
+    fun notifyMessage(msg: String) {
+        _messages.tryEmit(msg)
     }
 
     // Search & Filters

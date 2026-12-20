@@ -117,3 +117,16 @@ data class BotBoxDoc(
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 )
+
+@Keep
+@IgnoreExtraProperties
+data class TelegramLinkRequestDoc(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val code: String = "",
+    val status: String = "pending",
+    val telegramId: String = "",
+    val telegramHandle: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null
+)
+

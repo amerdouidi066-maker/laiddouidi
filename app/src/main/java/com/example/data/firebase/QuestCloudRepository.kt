@@ -745,4 +745,72 @@ class QuestCloudRepository(private val db: FirebaseFirestore) {
             Result.failure(e)
         }
     }
+
+    // --- Telegram Bot One-Time Pairing (@ce_starsbot) ---
+
+    suspend fun createTelegramLinkRequest(code: String): Result<Unit> {
+        val cleanCode = code.trim()
+        var docPath = "telegramLinkRequests/$cleanCode"
+        return try {
+            val uid = requireUserId()
+            require(cleanCode.matches(Regex("^[a-zA-Z0-9_-]{6,64}$"))) { "Invalid pairing code" }
+            val ref = db.collection("telegramLinkRequests").document(cleanCode)
+            docPath = ref.path
+            ref.set(
+                mapOf(
+                    "userId" to uid,
+                    "code" to cleanCode,
+                    "status" to "pending",
+                    "telegramId" to "",
+                    "telegramHandle" to "",
+                    "createdAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.CREATE, docPath)
+            Result.failure(e)
+        }
+    }
+
+    fun observeTelegramLinkRequest(code: String): Flow<TelegramLinkRequestDoc?> = flow {
+        val uid = requireUserId()
+        val path = "telegramLinkRequests/$code"
+        emitAll(
+            db.collection("telegramLinkRequests").document(code)
+                .snapshots()
+                .map { snapshot ->
+                    if (!snapshot.exists()) null
+                    else snapshot.toObject(
+                        TelegramLinkRequestDoc::class.java,
+                        DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                    )
+                }
+                .catch { error ->
+                    handleFlowError(uid, path, OperationType.GET, error)
+                    throw error
+                }
+        )
+    }
+
+    suspend fun deleteTelegramLinkRequest(code: String): Result<Unit> {
+        val cleanCode = code.trim()
+        var docPath = "telegramLinkRequests/$cleanCode"
+        return try {
+            requireUserId()
+            if (cleanCode.isBlank()) return Result.success(Unit)
+            val ref = db.collection("telegramLinkRequests").document(cleanCode)
+            docPath = ref.path
+            ref.delete().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, docPath)
+            Result.failure(e)
+        }
+    }
 }
+
