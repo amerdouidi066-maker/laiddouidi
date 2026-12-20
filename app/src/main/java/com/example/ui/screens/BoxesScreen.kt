@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
+import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Token
@@ -282,7 +283,7 @@ fun BoxesScreen(
             QuestBoxCard(
                 item = item,
                 language = lang,
-                isFirstFree = state.firstBoxFree,
+                adWatchedCount = state.boxAdProgress[item.box.boxId] ?: 0,
                 onClick = { onBoxClick(item) }
             )
         }
@@ -426,7 +427,7 @@ private fun FilterChipPill(
 private fun QuestBoxCard(
     item: BoxWithTasks,
     language: AppLanguage,
-    isFirstFree: Boolean,
+    adWatchedCount: Int,
     onClick: () -> Unit
 ) {
     val qc = QuestTheme.colors
@@ -546,51 +547,23 @@ private fun QuestBoxCard(
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (isFirstFree) {
-                        Text(
-                            text = "${box.originalCost}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = qc.textMuted,
-                            textDecoration = TextDecoration.LineThrough
-                        )
-                        Spacer(Modifier.width(5.dp))
-                        Text(
-                            text = Localized.freeLabel(language),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = qc.emerald,
-                            fontWeight = FontWeight.Bold
-                        )
-                    } else {
-                        Text(
-                            text = "${box.originalCost}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = qc.textMuted,
-                            textDecoration = TextDecoration.LineThrough
-                        )
-                        Spacer(Modifier.width(3.dp))
-                        Icon(
-                            imageVector = Icons.Rounded.Token,
-                            contentDescription = null,
-                            tint = qc.textMuted,
-                            modifier = Modifier.size(13.dp)
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Text("›", color = qc.textMuted)
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            text = "${box.discountedCost}",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = qc.emerald,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(Modifier.width(3.dp))
-                        Icon(
-                            imageVector = Icons.Rounded.Token,
-                            contentDescription = null,
-                            tint = qc.emerald,
-                            modifier = Modifier.size(13.dp)
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Rounded.PlayCircle,
+                        contentDescription = null,
+                        tint = if (adWatchedCount > 0) qc.emerald else qc.accentBlue,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                        text = if (adWatchedCount > 0) {
+                            if (language.isArabic) "إعلان $adWatchedCount/2 مكتمل" else "Ad $adWatchedCount/2 done"
+                        } else {
+                            if (language.isArabic) "إعلانان للفتح (2)" else "2 Ads to unlock"
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (adWatchedCount > 0) qc.emerald else qc.textSecondary,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
 
@@ -604,12 +577,13 @@ private fun QuestBoxCard(
             val buttonLabel = when {
                 box.rewardClaimed -> Localized.boxCompleted(language)
                 box.isUnlocked -> Localized.continueBox(language)
-                else -> Localized.unlockBox(language)
+                adWatchedCount > 0 -> if (language.isArabic) "إعلان (2/2)" else "Watch Ad (2/2)"
+                else -> if (language.isArabic) "فتح (إعلانان)" else "Unlock (2 Ads)"
             }
             val buttonIcon = when {
                 box.rewardClaimed -> Icons.Rounded.CheckCircle
                 box.isUnlocked -> Icons.Rounded.LockOpen
-                else -> Icons.Rounded.Lock
+                else -> Icons.Rounded.PlayCircle
             }
 
             Button(

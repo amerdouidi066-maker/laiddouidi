@@ -388,9 +388,9 @@ fun RewardsScreen(
                                 OutlinedButton(
                                     onClick = {
                                         val shareText = if (lang.isArabic) {
-                                            "جرّب تطبيق 𝑸𝒖𝒆𝒔𝒕 𝑽𝒂𝒖𝒍𝒕 🖤 واستخدم كود الدعوة: ${state.referralCode}"
+                                            "جرّب تطبيق 𝑸𝒖𝒆𝒔𝒕 𝑽𝒂𝒖𝒍𝒕 واستخدم كود الدعوة: ${state.referralCode}"
                                         } else {
-                                            "Check out 𝑸𝒖𝒆𝒔𝒕 𝑽𝒂𝒖𝒍𝒕 🖤! Use my referral code: ${state.referralCode}"
+                                            "Check out 𝑸𝒖𝒆𝒔𝒕 𝑽𝒂𝒖𝒍𝒕! Use my referral code: ${state.referralCode}"
                                         }
                                         val intent = Intent(Intent.ACTION_SEND).apply {
                                             type = "text/plain"

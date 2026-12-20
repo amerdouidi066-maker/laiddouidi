@@ -38,6 +38,11 @@ enum class BoxFilter { ALL, POPULAR, READY }
 
 enum class MainTab { BOXES, WEEKLY, REWARDS, SETTINGS }
 
+sealed class AdUnlockRequest(val requiredAds: Int) {
+    data class BoxUnlock(val box: QuestBoxEntity) : AdUnlockRequest(requiredAds = 2)
+    data class WeeklyPrize(val pointsWon: Int, val note: String) : AdUnlockRequest(requiredAds = 1)
+}
+
 data class BonusTaskItem(
     val id: String,
     val titleAr: String,
@@ -108,7 +113,9 @@ data class QuestUiState(
     val googleEmail: String = "",
     val googleDisplayName: String = "",
     val syncError: String? = null,
-    val botSyncedCount: Int = 0
+    val botSyncedCount: Int = 0,
+    val pendingAdRequest: AdUnlockRequest? = null,
+    val boxAdProgress: Map<String, Int> = emptyMap()
 ) {
     val activeAccount: TrackedAccountEntity?
         get() = accounts.firstOrNull { it.isActive } ?: accounts.firstOrNull()

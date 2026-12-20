@@ -61,7 +61,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -102,40 +101,19 @@ fun FourColorTopRibbon(modifier: Modifier = Modifier) {
 
 @Composable
 fun QuestDiamondLogo(size: Dp = 32.dp, modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier.size(size)) {
-        val w = this.size.width
-        val h = this.size.height
-        val cx = w / 2f
-        val cy = h / 2f
-        val petal = w * 0.25f
-        val offset = w * 0.16f
-
-        rotate(degrees = 45f, pivot = Offset(cx, cy)) {
-            drawRoundRect(
-                color = RibbonBlue,
-                topLeft = Offset(cx - petal - offset * 0.2f, cy - petal - offset * 0.2f),
-                size = Size(petal * 1.15f, petal * 1.15f),
-                cornerRadius = CornerRadius(w * 0.08f, w * 0.08f)
-            )
-            drawRoundRect(
-                color = RibbonGreen,
-                topLeft = Offset(cx + offset * 0.2f, cy - petal - offset * 0.2f),
-                size = Size(petal * 1.15f, petal * 1.15f),
-                cornerRadius = CornerRadius(w * 0.08f, w * 0.08f)
-            )
-            drawRoundRect(
-                color = RibbonRed,
-                topLeft = Offset(cx - petal - offset * 0.2f, cy + offset * 0.2f),
-                size = Size(petal * 1.15f, petal * 1.15f),
-                cornerRadius = CornerRadius(w * 0.08f, w * 0.08f)
-            )
-            drawRoundRect(
-                color = RibbonYellow,
-                topLeft = Offset(cx + offset * 0.2f, cy + offset * 0.2f),
-                size = Size(petal * 1.15f, petal * 1.15f),
-                cornerRadius = CornerRadius(w * 0.08f, w * 0.08f)
-            )
-        }
+    val cornerRadius = size * 0.27f
+    Surface(
+        modifier = modifier.size(size),
+        shape = RoundedCornerShape(cornerRadius),
+        color = Color.Black,
+        border = BorderStroke(1.dp, QuestTheme.colors.cardBorder.copy(alpha = 0.6f))
+    ) {
+        Image(
+            painter = painterResource(id = R.drawable.img_brand_emblem),
+            contentDescription = stringResource(id = R.string.cd_app_logo),
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
     }
 }
 
@@ -160,20 +138,12 @@ fun TopHeaderBar(
         ) {
             // Brand Cluster
             Row(verticalAlignment = Alignment.CenterVertically) {
-                QuestDiamondLogo(size = 30.dp)
+                QuestDiamondLogo(size = 34.dp)
                 Spacer(Modifier.width(10.dp))
                 Column {
                     Text(
                         text = Localized.appTitle(language),
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            shadow = if (isDarkMode) {
-                                Shadow(
-                                    color = Color.White.copy(alpha = 0.45f),
-                                    offset = Offset.Zero,
-                                    blurRadius = 6f
-                                )
-                            } else null
-                        ),
+                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = qc.textPrimary,
                         maxLines = 1,

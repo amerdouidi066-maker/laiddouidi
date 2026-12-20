@@ -102,7 +102,7 @@ fun OnboardingScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        QuestDiamondLogo(size = 56.dp)
+                        QuestDiamondLogo(size = 76.dp)
                         Spacer(Modifier.height(20.dp))
                         CircularProgressIndicator(
                             color = qc.accentBlue,
@@ -128,13 +128,21 @@ fun OnboardingScreen(
                     Spacer(Modifier.height(12.dp))
                     Box(
                         modifier = Modifier
-                            .size(72.dp)
-                            .clip(CircleShape)
-                            .background(qc.cardSurface)
-                            .padding(16.dp),
+                            .size(96.dp)
+                            .clip(RoundedCornerShape(26.dp))
+                            .background(
+                                Brush.linearGradient(
+                                    colors = listOf(
+                                        qc.accentBlue.copy(alpha = 0.85f),
+                                        qc.emerald.copy(alpha = 0.65f),
+                                        qc.amber.copy(alpha = 0.85f)
+                                    )
+                                )
+                            )
+                            .padding(2.5.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        QuestDiamondLogo(size = 42.dp)
+                        QuestDiamondLogo(size = 91.dp)
                     }
                     Spacer(Modifier.height(16.dp))
                     Text(

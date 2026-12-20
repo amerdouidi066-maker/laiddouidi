@@ -2,6 +2,8 @@ package com.example.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.ads.RewardedAdManager
+import com.example.data.AdUnlockRequest
 import com.example.data.AppLanguage
 import com.example.data.BonusTaskItem
 import com.example.data.BoxFilter
@@ -76,7 +78,8 @@ class QuestViewModel(
             lastWeeklyClaimedWeekId = prefs.lastWeeklyClaimedWeekId,
             googleEmail = userEmail.orEmpty(),
             googleDisplayName = userDisplayName.orEmpty(),
-            weeklyCountdown = computeNextFridayCountdown()
+            weeklyCountdown = computeNextFridayCountdown(),
+            boxAdProgress = prefs.getAllBoxAdViews()
         )
     )
     val uiState: StateFlow<QuestUiState> = _uiState.asStateFlow()
@@ -642,7 +645,7 @@ class QuestViewModel(
                         )
                     }
                     if (pendingBox != null) {
-                        openOrUnlockBox(pendingBox)
+                        requestAdForBox(pendingBox)
                     } else {
                         toast("تم تبديل الحساب النشط", "Switched active profile")
                     }
@@ -702,7 +705,7 @@ class QuestViewModel(
         }
     }
 
-    // Quest Boxes & Tasks
+    // Quest Boxes & Tasks (2 rewarded ads to unlock a box)
     fun onBoxActionClicked(box: QuestBoxEntity) {
         if (box.isUnlocked) {
             _uiState.update { it.copy(selectedBoxForDetailId = box.boxId) }
@@ -715,7 +718,78 @@ class QuestViewModel(
         } else if (state.accounts.size > 1) {
             _uiState.update { it.copy(showAccountPicker = true, pendingBoxAfterPick = box) }
         } else {
-            openOrUnlockBox(box)
+            requestAdForBox(box)
+        }
+    }
+
+    private fun requestAdForBox(box: QuestBoxEntity) {
+        if (box.isUnlocked) {
+            _uiState.update { it.copy(selectedBoxForDetailId = box.boxId) }
+            return
+        }
+        RewardedAdManager.resetState()
+        val watched = prefs.getBoxAdViews(box.boxId)
+        _uiState.update { state ->
+            state.copy(
+                pendingAdRequest = AdUnlockRequest.BoxUnlock(box),
+                boxAdProgress = if (watched > 0) state.boxAdProgress + (box.boxId to watched) else state.boxAdProgress
+            )
+        }
+    }
+
+    fun requestWeeklyPrizeWithAd(pointsWon: Int, note: String) {
+        val activeAcc = _uiState.value.activeAccount
+        if (activeAcc == null || activeAcc.cloudId.isBlank()) {
+            _uiState.update { it.copy(showAddAccountDialog = true) }
+            toast("أضف حساباً أولاً لتسجيل الجائزة الأسبوعية", "Add a profile first to log weekly rewards")
+            return
+        }
+        RewardedAdManager.resetState()
+        _uiState.update { it.copy(pendingAdRequest = AdUnlockRequest.WeeklyPrize(pointsWon, note)) }
+    }
+
+    fun dismissAdUnlockDialog() {
+        RewardedAdManager.resetState()
+        _uiState.update { it.copy(pendingAdRequest = null) }
+    }
+
+    fun onAdDismissedWithoutReward() {
+        toast(
+            "شاهد الإعلان كاملاً ليُحتسب التقدم",
+            "Please watch the full ad to count toward unlocking"
+        )
+    }
+
+    fun onAdRewardEarned() {
+        val request = _uiState.value.pendingAdRequest ?: return
+        when (request) {
+            is AdUnlockRequest.BoxUnlock -> {
+                val boxId = request.box.boxId
+                val nextCount = (prefs.getBoxAdViews(boxId) + 1).coerceAtMost(request.requiredAds)
+                if (nextCount >= request.requiredAds) {
+                    prefs.clearBoxAdViews(boxId)
+                    _uiState.update { state ->
+                        state.copy(
+                            pendingAdRequest = null,
+                            boxAdProgress = state.boxAdProgress - boxId
+                        )
+                    }
+                    openOrUnlockBox(request.box)
+                } else {
+                    prefs.setBoxAdViews(boxId, nextCount)
+                    _uiState.update { state ->
+                        state.copy(boxAdProgress = state.boxAdProgress + (boxId to nextCount))
+                    }
+                    toast(
+                        "رائع! تم احتساب الإعلان ($nextCount/${request.requiredAds}) — شاهد الإعلان المتبقي لفتح الصندوق",
+                        "Ad ($nextCount/${request.requiredAds}) complete! Watch the remaining ad to unlock."
+                    )
+                }
+            }
+            is AdUnlockRequest.WeeklyPrize -> {
+                _uiState.update { it.copy(pendingAdRequest = null) }
+                logWeeklyPrize(request.pointsWon, request.note)
+            }
         }
     }
 
@@ -726,14 +800,8 @@ class QuestViewModel(
                 _uiState.update { it.copy(selectedBoxForDetailId = box.boxId) }
                 return@launch
             }
-            val cost = if (state.firstBoxFree) 0 else box.discountedCost
-            if (state.tokenBalance < cost) {
-                toast("رصيد التوكنات غير كافٍ! احصل على توكنات مجانية من قسم الهدايا.", "Not enough tokens! Visit Rewards to earn free tokens.")
-                return@launch
-            }
             val existsInCloud = latestBoxStates.containsKey(box.boxId)
             cloudRepo.upsertUnlockBox(box, existsInCloud).onSuccess {
-                val newBalance = (state.tokenBalance - cost).coerceAtLeast(0)
                 val newFirstFree = if (state.firstBoxFree) false else state.firstBoxFree
                 val updatedBonusIds = if ("task_unlock_box" in latestCompletedBonusIds) {
                     null
@@ -742,16 +810,12 @@ class QuestViewModel(
                 }
                 val bonusAdd = if (updatedBonusIds != null) 2 else 0
                 cloudRepo.updateWalletState(
-                    tokenBalance = newBalance + bonusAdd,
+                    tokenBalance = state.tokenBalance + bonusAdd,
                     firstBoxFree = newFirstFree,
                     completedBonusTaskIds = updatedBonusIds
                 ).onFailure(::toastError)
                 _uiState.update { it.copy(selectedBoxForDetailId = box.boxId) }
-                if (cost == 0) {
-                    toast("تم فتح صندوقك الأول مجاناً!", "Your first quest box unlocked for FREE!")
-                } else {
-                    toast("تم فتح صندوق ${box.name} بنجاح!", "${box.name} unlocked!")
-                }
+                toast("تم فتح صندوق ${box.name} بنجاح!", "${box.name} unlocked!")
             }.onFailure(::toastError)
         }
     }

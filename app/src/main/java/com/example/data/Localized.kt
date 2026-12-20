@@ -6,7 +6,7 @@ object Localized {
     fun tabRewards(l: AppLanguage) = if (l.isArabic) "الهدايا" else "Rewards"
     fun tabSettings(l: AppLanguage) = if (l.isArabic) "الإعدادات" else "Settings"
 
-    fun appTitle(l: AppLanguage) = "𝑸𝒖𝒆𝒔𝒕 𝑽𝒂𝒖𝒍𝒕 🖤"
+    fun appTitle(l: AppLanguage) = "𝑸𝒖𝒆𝒔𝒕 𝑽𝒂𝒖𝒍𝒕"
     fun onboardingSubtitle(l: AppLanguage) =
         if (l.isArabic) "تطبيق مرافق مستقل لتنظيم وتتبع صناديق مهام الألعاب والجائزة الأسبوعية والهدايا."
         else "Independent companion app for organizing game quest boxes, weekly prize countdowns, and rewards."

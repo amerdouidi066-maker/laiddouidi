@@ -31,9 +31,13 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.LinkOff
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Replay
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Token
+import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -43,10 +47,16 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -59,8 +69,12 @@ import com.example.data.Localized
 import com.example.data.PlayTier
 import com.example.data.QuestUiState
 import com.example.data.TrackedAccountEntity
+import com.example.security.SecurityGuard
+import com.example.security.SecurityReport
 import com.example.ui.components.QuestDiamondLogo
 import com.example.ui.theme.QuestTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 fun SettingsScreen(
@@ -81,6 +95,13 @@ fun SettingsScreen(
     val qc = QuestTheme.colors
     val lang = state.language
     val context = LocalContext.current
+    var securityReport by remember { mutableStateOf<SecurityReport?>(null) }
+
+    LaunchedEffect(context) {
+        securityReport = withContext(Dispatchers.IO) {
+            SecurityGuard.inspect(context)
+        }
+    }
 
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
@@ -563,6 +584,129 @@ fun SettingsScreen(
             }
         }
 
+        // Security & SSL Status Card
+        item {
+            val report = securityReport
+            val isTampered = report?.isTampered == true
+            val accentColor = if (isTampered) qc.danger else qc.emerald
+            val accentSoft = if (isTampered) qc.dangerSoft else qc.emeraldSoft
+            val shortSha = report?.signatureSha256?.take(23)?.ifBlank { null }
+
+            SectionTitle(if (lang.isArabic) "الحماية والتشفير (SSL)" else "Security & SSL Protection")
+            Spacer(Modifier.height(8.dp))
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = qc.cardSurface,
+                border = BorderStroke(1.dp, accentColor.copy(alpha = 0.45f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("settings_security_card")
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(CircleShape)
+                                    .background(accentSoft),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = if (isTampered) Icons.Rounded.Warning else Icons.Rounded.VerifiedUser,
+                                    contentDescription = null,
+                                    tint = accentColor,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            Column {
+                                Text(
+                                    text = if (isTampered) {
+                                        if (lang.isArabic) "تم رصد أداة تعديل أو تلاعب" else "Tampering Detected"
+                                    } else {
+                                        if (lang.isArabic) "الحماية مفعّلة بالكامل" else "All Shields Active"
+                                    },
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = qc.textPrimary
+                                )
+                                Text(
+                                    text = if (lang.isArabic) {
+                                        "تشفير HTTPS/TLS وحماية من التلاعب"
+                                    } else {
+                                        "Strict TLS & anti-tamper checks"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = qc.textSecondary
+                                )
+                            }
+                        }
+                        Surface(color = accentSoft, shape = RoundedCornerShape(10.dp)) {
+                            Text(
+                                text = if (isTampered) {
+                                    if (lang.isArabic) "تنبيه" else "ALERT"
+                                } else {
+                                    if (lang.isArabic) "آمن" else "SAFE"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = accentColor,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+
+                    SecurityStatusRow(
+                        icon = Icons.Rounded.Lock,
+                        label = if (lang.isArabic) "تشفير SSL/TLS صارم" else "Strict SSL/TLS Only",
+                        value = if (lang.isArabic) "نشط • حظر HTTP" else "Active • No HTTP",
+                        tint = qc.emerald
+                    )
+                    SecurityStatusRow(
+                        icon = Icons.Rounded.Shield,
+                        label = if (lang.isArabic) "حماية ضد الباتشر والتعديل" else "Anti-Patcher & Hook Shield",
+                        value = if (isTampered) {
+                            if (lang.isArabic) "رُصد تهديد" else "Detected"
+                        } else {
+                            if (lang.isArabic) "محمي" else "Protected"
+                        },
+                        tint = accentColor
+                    )
+                    SecurityStatusRow(
+                        icon = Icons.Rounded.VerifiedUser,
+                        label = if (lang.isArabic) "حظر النسخ الاحتياطي واستخراج البيانات" else "Backup Extraction Lock",
+                        value = if (lang.isArabic) "مغلق" else "Blocked",
+                        tint = qc.emerald
+                    )
+                    if (shortSha != null) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = qc.cardElevated,
+                            border = BorderStroke(1.dp, qc.cardBorder),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "SHA-256: $shortSha…",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = qc.textMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         // About & Transparency Card
         item {
             SectionTitle(Localized.aboutSection(lang))
@@ -580,11 +724,11 @@ fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            QuestDiamondLogo(size = 28.dp)
-                            Spacer(Modifier.width(10.dp))
+                            QuestDiamondLogo(size = 42.dp)
+                            Spacer(Modifier.width(12.dp))
                             Column {
                                 Text(
-                                    text = "𝑸𝒖𝒆𝒔𝒕 𝑽𝒂𝒖𝒍𝒕 🖤",
+                                    text = "𝑸𝒖𝒆𝒔𝒕 𝑽𝒂𝒖𝒍𝒕",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = qc.textPrimary
@@ -612,9 +756,9 @@ fun SettingsScreen(
                     Spacer(Modifier.height(10.dp))
                     Text(
                         text = if (lang.isArabic)
-                            "تطبيق 𝑸𝒖𝒆𝒔𝒕 𝑽𝒂𝒖𝒍𝒕 🖤 لإدارة وتتبع صناديق المهام والجوائز الأسبوعية مع مزامنة سحابية فورية لصناديق البوت ومعلومات المستخدم."
+                            "تطبيق 𝑸𝒖𝒆𝒔𝒕 𝑽𝒂𝒖𝒍𝒕 لإدارة وتتبع صناديق المهام والجوائز الأسبوعية مع مزامنة سحابية فورية لصناديق البوت ومعلومات المستخدم."
                         else
-                            "𝑸𝒖𝒆𝒔𝒕 𝑽𝒂𝒖𝒍𝒕 🖤 organizes game quest boxes and weekly reward logs with secure cloud sync and live Telegram bot catalog updates.",
+                            "𝑸𝒖𝒆𝒔𝒕 𝑽𝒂𝒖𝒍𝒕 organizes game quest boxes and weekly reward logs with secure cloud sync and live Telegram bot catalog updates.",
                         style = MaterialTheme.typography.bodySmall,
                         color = qc.textSecondary
                     )
@@ -745,5 +889,47 @@ private fun LanguageOptionCard(
                 color = if (selected) qc.accentBlue else qc.textPrimary
             )
         }
+    }
+}
+
+@Composable
+private fun SecurityStatusRow(
+    icon: ImageVector,
+    label: String,
+    value: String,
+    tint: Color
+) {
+    val qc = QuestTheme.colors
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.weight(1f)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(16.dp)
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodySmall,
+                color = qc.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = value,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = tint
+        )
     }
 }

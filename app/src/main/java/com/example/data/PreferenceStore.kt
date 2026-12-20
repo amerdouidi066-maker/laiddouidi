@@ -65,6 +65,26 @@ class PreferenceStore(context: Context) {
         get() = prefs.getStringSet(KEY_BONUS_TASKS, emptySet())?.toSet() ?: emptySet()
         set(value) = prefs.edit().putStringSet(KEY_BONUS_TASKS, value).apply()
 
+    fun getBoxAdViews(boxId: String): Int =
+        prefs.getInt(KEY_BOX_AD_PREFIX + boxId, 0).coerceAtLeast(0)
+
+    fun setBoxAdViews(boxId: String, count: Int) {
+        prefs.edit().putInt(KEY_BOX_AD_PREFIX + boxId, count.coerceAtLeast(0)).apply()
+    }
+
+    fun clearBoxAdViews(boxId: String) {
+        prefs.edit().remove(KEY_BOX_AD_PREFIX + boxId).apply()
+    }
+
+    fun getAllBoxAdViews(): Map<String, Int> =
+        prefs.all.entries
+            .filter { it.key.startsWith(KEY_BOX_AD_PREFIX) }
+            .mapNotNull { (k, v) ->
+                val count = (v as? Int)?.takeIf { it > 0 } ?: return@mapNotNull null
+                k.removePrefix(KEY_BOX_AD_PREFIX) to count
+            }
+            .toMap()
+
     companion object {
         private const val KEY_ONBOARDING = "onboarding_completed"
         private const val KEY_DARK_MODE = "dark_mode"
@@ -79,5 +99,6 @@ class PreferenceStore(context: Context) {
         private const val KEY_REFERRAL_CODE = "referral_code"
         private const val KEY_WEEKLY_ID = "last_weekly_week_id"
         private const val KEY_BONUS_TASKS = "completed_bonus_tasks"
+        private const val KEY_BOX_AD_PREFIX = "box_ad_views_"
     }
 }

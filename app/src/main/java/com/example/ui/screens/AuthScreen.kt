@@ -91,13 +91,21 @@ fun AuthScreen(
             Spacer(Modifier.height(14.dp))
             Box(
                 modifier = Modifier
-                    .size(74.dp)
-                    .clip(CircleShape)
-                    .background(qc.cardSurface)
-                    .padding(16.dp),
+                    .size(104.dp)
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(
+                        Brush.linearGradient(
+                            colors = listOf(
+                                qc.accentBlue.copy(alpha = 0.85f),
+                                qc.emerald.copy(alpha = 0.65f),
+                                qc.amber.copy(alpha = 0.85f)
+                            )
+                        )
+                    )
+                    .padding(2.5.dp),
                 contentAlignment = Alignment.Center
             ) {
-                QuestDiamondLogo(size = 44.dp)
+                QuestDiamondLogo(size = 99.dp)
             }
             Spacer(Modifier.height(16.dp))
             Text(

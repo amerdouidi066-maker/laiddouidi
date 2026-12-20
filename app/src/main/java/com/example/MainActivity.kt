@@ -12,9 +12,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -34,6 +40,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.ads.RewardedAdManager
+import com.example.ads.findActivity
+import com.example.data.AdUnlockRequest
 import com.example.data.AppLanguage
 import com.example.data.MainTab
 import com.example.data.PreferenceStore
@@ -41,6 +50,7 @@ import com.example.data.firebase.QuestCloudRepository
 import com.example.ui.auth.attemptAutoSignIn
 import com.example.ui.auth.signOut
 import com.example.ui.components.AccountPickerDialog
+import com.example.ui.components.AdUnlockDialog
 import com.example.ui.components.AddAccountDialog
 import com.example.ui.components.AddCustomBoxDialog
 import com.example.ui.components.BoxDetailDialog
@@ -57,6 +67,8 @@ import com.example.ui.screens.OnboardingScreen
 import com.example.ui.screens.RewardsScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.WeeklyScreen
+import com.example.security.SecurityGuard
+import com.example.security.SecurityReport
 import com.example.ui.theme.QuestHelperTheme
 import com.example.ui.theme.QuestTheme
 import com.example.ui.viewmodel.QuestViewModel
@@ -64,11 +76,14 @@ import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.auth
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        RewardedAdManager.initialize(this)
         enableEdgeToEdge()
         setContent {
             QuestHelperRoot()
@@ -86,6 +101,14 @@ fun QuestHelperRoot() {
     var currentUser by remember { mutableStateOf<FirebaseUser?>(Firebase.auth.currentUser) }
     var authLanguage by remember { mutableStateOf(prefs.language) }
     var authDarkMode by remember { mutableStateOf(prefs.isDarkMode) }
+    var securityReport by remember { mutableStateOf<SecurityReport?>(null) }
+    var tamperWarningDismissed by remember { mutableStateOf(false) }
+
+    LaunchedEffect(context) {
+        securityReport = withContext(Dispatchers.IO) {
+            SecurityGuard.inspect(context)
+        }
+    }
 
     DisposableEffect(Unit) {
         val listener = FirebaseAuth.AuthStateListener { auth ->
@@ -175,6 +198,43 @@ fun QuestHelperRoot() {
             )
         }
     }
+
+    if (securityReport?.isTampered == true && !tamperWarningDismissed) {
+        val isAr = authLanguage.isArabic
+        val dialogDir = if (isAr) LayoutDirection.Rtl else LayoutDirection.Ltr
+        CompositionLocalProvider(LocalLayoutDirection provides dialogDir) {
+            QuestHelperTheme(darkTheme = authDarkMode, isArabic = isAr) {
+                AlertDialog(
+                    onDismissRequest = {},
+                    icon = {
+                        Icon(
+                            imageVector = Icons.Rounded.Warning,
+                            contentDescription = null
+                        )
+                    },
+                    title = {
+                        Text(
+                            if (isAr) "تنبيه أمني: تم رصد تلاعب" else "Security Alert: Tampering Detected"
+                        )
+                    },
+                    text = {
+                        Text(
+                            if (isAr) {
+                                "تم اكتشاف أداة تعديل أو باتشر أو إطار حقن على هذا الجهاز. لحماية حسابك، يُرجى استخدام النسخة الرسمية من التطبيق وإزالة أدوات التعديل."
+                            } else {
+                                "A patching, hooking, or repackaging tool was detected on this device. For your account safety, please use the official unmodified app build."
+                            }
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { tamperWarningDismissed = true }) {
+                            Text(if (isAr) "فهمت" else "Understood")
+                        }
+                    }
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -183,6 +243,8 @@ fun QuestHelperApp(
     onSignOut: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val adState by RewardedAdManager.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
@@ -276,7 +338,7 @@ fun QuestHelperApp(
                                             viewModel.showAccountPicker(true)
                                         }
                                     },
-                                    onLogWeeklyPrize = viewModel::logWeeklyPrize,
+                                    onLogWeeklyPrize = viewModel::requestWeeklyPrizeWithAd,
                                     onDeleteLog = viewModel::deleteWeeklyLog
                                 )
 
@@ -387,6 +449,35 @@ fun QuestHelperApp(
 
             if (state.isLinkingAccount) {
                 GoogleLinkingSessionDialog(language = state.language)
+            }
+
+            state.pendingAdRequest?.let { adRequest ->
+                val watchedCount = when (adRequest) {
+                    is AdUnlockRequest.BoxUnlock -> state.boxAdProgress[adRequest.box.boxId] ?: 0
+                    is AdUnlockRequest.WeeklyPrize -> 0
+                }
+                val unitIdRes = when (adRequest) {
+                    is AdUnlockRequest.BoxUnlock -> R.string.admob_rewarded_box_unit_id
+                    is AdUnlockRequest.WeeklyPrize -> R.string.admob_rewarded_weekly_unit_id
+                }
+                AdUnlockDialog(
+                    request = adRequest,
+                    watchedCount = watchedCount,
+                    adState = adState,
+                    language = state.language,
+                    onWatchAd = {
+                        val activity = context.findActivity()
+                        if (activity != null) {
+                            RewardedAdManager.loadAndShow(
+                                activity = activity,
+                                adUnitId = context.getString(unitIdRes),
+                                onEarnedReward = viewModel::onAdRewardEarned,
+                                onDismissedWithoutReward = viewModel::onAdDismissedWithoutReward
+                            )
+                        }
+                    },
+                    onDismiss = viewModel::dismissAdUnlockDialog
+                )
             }
         }
     }

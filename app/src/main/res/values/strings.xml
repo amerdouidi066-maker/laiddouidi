@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">𝑸𝒖𝒆𝒔𝒕 𝑽𝒂𝒖𝒍𝒕 🖤</string>
+    <string name="app_name">𝑸𝒖𝒆𝒔𝒕 𝑽𝒂𝒖𝒍𝒕</string>
     <string name="tab_boxes">Boxes</string>
     <string name="tab_weekly">Weekly</string>
     <string name="tab_rewards">Rewards</string>
@@ -18,4 +18,9 @@
     <string name="cd_copy_code">Copy code</string>
     <string name="cd_share_code">Share referral code</string>
     <string name="cd_open_play">Open Google Play</string>
+    <string name="cd_watch_ad">Watch rewarded video ad</string>
+    <!-- Official Google AdMob TEST IDs — replace with your real AdMob IDs when approved -->
+    <string name="admob_app_id" translatable="false">ca-app-pub-3940256099942544~3347511713</string>
+    <string name="admob_rewarded_box_unit_id" translatable="false">ca-app-pub-3940256099942544/5224354917</string>
+    <string name="admob_rewarded_weekly_unit_id" translatable="false">ca-app-pub-3940256099942544/5224354917</string>
 </resources>
