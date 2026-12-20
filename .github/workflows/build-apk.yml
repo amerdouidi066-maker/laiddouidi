@@ -35,13 +35,15 @@ jobs:
           if [ -n "$SDKMANAGER" ]; then
             echo "Found sdkmanager: $SDKMANAGER"
             set +e
-            yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses > /dev/null 2>&1
+            (yes || true) | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses > /dev/null 2>&1
             "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platform-tools" "platforms;android-37" || \
             "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platform-tools" "platforms;android-36"
             set -e
           else
             echo "Warning: sdkmanager not found; relying on preinstalled SDK at $SDK_ROOT"
           fi
+          echo "Installed platforms:"
+          ls -1 "$SDK_ROOT/platforms" 2>/dev/null || true
 
       - name: Ensure debug.keystore exists
         run: |
@@ -60,11 +62,38 @@ jobs:
                 -dname "CN=Android Debug,O=Android,C=US"
             fi
           fi
+          keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | grep -E "SHA1:" || true
 
       - name: Build Debug APK
         run: |
           chmod +x gradlew
-          ./gradlew :app:assembleDebug --no-daemon --no-configuration-cache --stacktrace
+          echo "google-services.json present: $( [ -f app/google-services.json ] && echo YES || echo NO )"
+          set +e
+          ./gradlew :app:assembleDebug \
+            --no-daemon \
+            --no-configuration-cache \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g" \
+            -Dorg.gradle.workers.max=2 \
+            > build.log 2>&1
+          EXIT_CODE=$?
+          set -e
+          if [ $EXIT_CODE -ne 0 ]; then
+            echo "=== EXACT GRADLE ERROR SUMMARY ==="
+            grep -nE "FAILURE:|What went wrong:|Execution failed|Caused by:|^[[:space:]]*e: |Could not|cannot find|ERROR:|Exception:" build.log | tail -n 30 || true
+            echo "=== LAST 25 LINES OF build.log ==="
+            tail -n 25 build.log
+            exit $EXIT_CODE
+          fi
+          tail -n 15 build.log
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-error-log
+          path: build.log
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
