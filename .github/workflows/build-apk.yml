@@ -109,6 +109,25 @@ jobs:
             ls -la app/ 2>/dev/null || echo "(none)"
           fi
 
+      - name: Verify APK SHA-1 matches Firebase google-services.json
+        run: |
+          if [ -f debug.keystore ] && [ -s app/google-services.json ]; then
+            KS_SHA1="$(keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | awk -F': ' '/SHA1:/ {gsub(":","",$2); print tolower($2)}' | tr -d '\r\n ')"
+            if grep -qi "$KS_SHA1" app/google-services.json; then
+              echo "OK: Keystore SHA-1 ($KS_SHA1) matches app/google-services.json"
+            else
+              KS_SHA1_COLON="$(keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | awk -F': ' '/SHA1:/ {print $2}' | tr -d '\r\n')"
+              echo "::warning::Keystore SHA-1 ($KS_SHA1_COLON) does NOT match certificate_hash in app/google-services.json! Ensure debug.keystore.base64 is pushed to GitHub or add this SHA-1 in Firebase Console."
+              if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+                {
+                  echo "### ⚠️ Google Sign-In SHA-1 Mismatch"
+                  echo "APK SHA-1: \`$KS_SHA1_COLON\`"
+                  echo "Make sure \`debug.keystore.base64\` is committed to the repo (or saved as the \`DEBUG_KEYSTORE_BASE64\` secret), OR add this SHA-1 to Firebase Console → Project Settings → Your Android app."
+                } >> "$GITHUB_STEP_SUMMARY"
+              fi
+            fi
+          fi
+
       - name: Build Debug APK
         run: |
           chmod +x gradlew

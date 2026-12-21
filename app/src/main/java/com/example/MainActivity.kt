@@ -51,7 +51,6 @@ import com.example.data.AppLanguage
 import com.example.data.MainTab
 import com.example.data.PreferenceStore
 import com.example.data.firebase.QuestCloudRepository
-import com.example.ui.auth.attemptAutoSignIn
 import com.example.ui.auth.pickGoogleAccountForTracking
 import com.example.ui.auth.signOut
 import com.example.ui.components.AccountPickerDialog
@@ -177,18 +176,6 @@ fun QuestHelperRoot() {
         Firebase.auth.addAuthStateListener(listener)
         onDispose {
             Firebase.auth.removeAuthStateListener(listener)
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        if (currentUser == null && credentialManager != null) {
-            attemptAutoSignIn(
-                context = context,
-                credentialManager = credentialManager,
-                onAuthSuccess = { currentUser = Firebase.auth.currentUser },
-                onUnauthenticated = {},
-                scope = scope
-            )
         }
     }
 
