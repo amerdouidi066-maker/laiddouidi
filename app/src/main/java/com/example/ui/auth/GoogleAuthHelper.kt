@@ -42,7 +42,6 @@ import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.exceptions.NoCredentialException
 import com.example.data.AppLanguage
-import com.example.security.SecurityGuard
 import com.example.ui.theme.QuestTheme
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
@@ -76,26 +75,24 @@ private fun resolveWebClientId(context: Context): String? {
 
 private fun buildFriendlyAuthError(context: Context, error: Throwable): String {
     val raw = error.localizedMessage.orEmpty()
-    val sha1 = SecurityGuard.readSigningCertificateSha1(context)
-    val shaHint = if (sha1.isNotBlank()) "\nSHA-1: $sha1" else ""
     return when {
         raw.contains("10") ||
             raw.contains("DEVELOPER_ERROR", ignoreCase = true) ||
             raw.contains("caller", ignoreCase = true) ||
             raw.contains("SHA", ignoreCase = true) ->
-            "لم يقبل Google التحقق من بصمة هذا البناء (SHA-1). انسخ البصمة بالأسفل وأضفها في Firebase Console ثم أعد المحاولة.$shaHint"
+            "تعذّر التحقق من إعداد تسجيل الدخول. يرجى تحديث التطبيق أو المحاولة لاحقاً."
 
         error is NoCredentialException || raw.contains("no credential", ignoreCase = true) ->
-            "لا يوجد حساب Google متاح عبر مدير الحسابات حالياً. تأكد من تسجيل الدخول في Google Play ثم أعد المحاولة.$shaHint"
+            "لا يوجد حساب Google متاح حالياً. تأكد من تسجيل الدخول في Google Play ثم أعد المحاولة."
 
         error is GetCredentialCancellationException ->
-            "أُلغيت أو تعذّرت نافذة تسجيل الدخول (${raw.ifBlank { "تحقق من مطابقة SHA-1 في Firebase" }}).$shaHint"
+            "أُلغيت عملية تسجيل الدخول عبر Google. اضغط مرة أخرى للمتابعة."
 
         raw.contains("network", ignoreCase = true) ->
             "تعذّر الاتصال بخوادم Google. تحقق من الإنترنت وحاول مجدداً."
 
         else ->
-            "${raw.ifBlank { "تعذّر تسجيل الدخول عبر Google" }}$shaHint"
+            "تعذّر تسجيل الدخول عبر Google. يرجى المحاولة مرة أخرى."
     }
 }
 

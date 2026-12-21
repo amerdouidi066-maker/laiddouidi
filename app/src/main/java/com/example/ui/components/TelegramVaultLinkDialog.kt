@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.data.AppLanguage
+import com.example.data.PlayTier
 import com.example.data.TelegramBotConfig
 import com.example.data.TelegramPairingState
 import com.example.ui.theme.QuestTheme
@@ -192,7 +193,7 @@ fun TelegramVaultLinkDialog(
 
                 Text(
                     text = if (isAr) {
-                        "ربط آمن برمز لمرة واحدة مع ${TelegramBotConfig.BOT_HANDLE} — بدون أي كلمة مرور."
+                        "ربط آمن برمز لمرة واحدة مع \u2066${TelegramBotConfig.BOT_HANDLE}\u2069 — بدون أي كلمة مرور."
                     } else {
                         "Secure one-time token pairing with ${TelegramBotConfig.BOT_HANDLE} — no password required."
                     },
@@ -247,7 +248,7 @@ fun TelegramVaultLinkDialog(
                         )
                         PairingStepRow(
                             stepNumber = "2",
-                            label = if (isAr) "اضغط «تأكيد الربط» داخل ${TelegramBotConfig.BOT_HANDLE}" else "Tap Confirm inside ${TelegramBotConfig.BOT_HANDLE}",
+                            label = if (isAr) "اضغط «تأكيد الربط» داخل \u2066${TelegramBotConfig.BOT_HANDLE}\u2069" else "Tap Confirm inside ${TelegramBotConfig.BOT_HANDLE}",
                             isDone = step2Done,
                             isActive = pairingState is TelegramPairingState.Waiting
                         )
@@ -279,7 +280,7 @@ fun TelegramVaultLinkDialog(
                             Icon(Icons.Rounded.Send, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                text = if (isAr) "ابدأ الربط مع ${TelegramBotConfig.BOT_HANDLE}" else "Pair with ${TelegramBotConfig.BOT_HANDLE}",
+                                text = if (isAr) "ابدأ الربط مع \u2066${TelegramBotConfig.BOT_HANDLE}\u2069" else "Pair with ${TelegramBotConfig.BOT_HANDLE}",
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold
                             )
@@ -371,7 +372,7 @@ fun TelegramVaultLinkDialog(
                                     )
                                 }.onFailure {
                                     onNotify(
-                                        if (isAr) "تعذّر فتح تيليجرام — انسخ الأمر وأرسله لـ ${TelegramBotConfig.BOT_HANDLE}"
+                                        if (isAr) "تعذّر فتح تيليجرام — انسخ الأمر وأرسله لـ \u2066${TelegramBotConfig.BOT_HANDLE}\u2069"
                                         else "Could not open Telegram — copy command and send to ${TelegramBotConfig.BOT_HANDLE}"
                                     )
                                 }
@@ -389,7 +390,7 @@ fun TelegramVaultLinkDialog(
                             Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                text = if (isAr) "فتح ${TelegramBotConfig.BOT_HANDLE} والموافقة" else "Open ${TelegramBotConfig.BOT_HANDLE} & Confirm",
+                                text = if (isAr) "فتح \u2066${TelegramBotConfig.BOT_HANDLE}\u2069 والموافقة" else "Open ${TelegramBotConfig.BOT_HANDLE} & Confirm",
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold
                             )
@@ -439,10 +440,45 @@ fun TelegramVaultLinkDialog(
                                     color = qc.emerald
                                 )
                                 Text(
-                                    text = "${pairingState.handle} (${pairingState.telegramId})",
+                                    text = "\u2066${pairingState.handle}\u2069 (${pairingState.telegramId})",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = qc.textPrimary
                                 )
+                                val syncedTierLabel = pairingState.syncedTier?.let {
+                                    PlayTier.fromKey(it).label(language)
+                                }
+                                if (pairingState.syncedTokens != null ||
+                                    syncedTierLabel != null ||
+                                    pairingState.syncedPoints != null ||
+                                    pairingState.vipActive
+                                ) {
+                                    Spacer(Modifier.height(8.dp))
+                                    val parts = buildList {
+                                        pairingState.syncedTokens?.let {
+                                            add(if (isAr) "$it توكن" else "$it tokens")
+                                        }
+                                        syncedTierLabel?.let { add(it) }
+                                        pairingState.syncedPoints?.let {
+                                            add(if (isAr) "$it نقطة" else "$it pts")
+                                        }
+                                        if (pairingState.vipActive) {
+                                            add("VIP ⭐")
+                                        }
+                                    }
+                                    Surface(
+                                        color = qc.cardSurface,
+                                        shape = RoundedCornerShape(10.dp),
+                                        border = BorderStroke(1.dp, qc.emerald.copy(alpha = 0.35f))
+                                    ) {
+                                        Text(
+                                            text = parts.joinToString(" • "),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = qc.emerald,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                        )
+                                    }
+                                }
                             }
                         }
                         Spacer(Modifier.height(10.dp))

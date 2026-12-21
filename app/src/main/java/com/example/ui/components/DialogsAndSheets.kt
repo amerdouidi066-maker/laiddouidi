@@ -439,6 +439,7 @@ fun EditAccountDialog(
     onDismiss: () -> Unit
 ) {
     val qc = QuestTheme.colors
+    val context = LocalContext.current
     var displayName by remember(account.cloudId) { mutableStateOf(account.displayName) }
     var pointsText by remember(account.cloudId) { mutableStateOf(account.points.toString()) }
     var selectedTier by remember(account.cloudId) { mutableStateOf(PlayTier.fromKey(account.tier)) }
@@ -462,11 +463,55 @@ fun EditAccountDialog(
                     color = qc.textPrimary
                 )
                 Text(
-                    text = account.email,
+                    text = "\u2066${account.email}\u2069",
                     style = MaterialTheme.typography.bodySmall,
                     color = qc.accentBlue,
                     fontWeight = FontWeight.Bold
                 )
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = qc.accentBlueSoft.copy(alpha = 0.5f),
+                    border = BorderStroke(1.dp, qc.accentBlue.copy(alpha = 0.35f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = if (language.isArabic) {
+                                "لا تتيح Google قراءة رصيد أو مستوى Play Points الخاص تلقائياً لتطبيقات الطرف الثالث. يمكنك التحقق منها بنقرة واحدة ثم تحديثها هنا أو مزامنتها عبر \u2066@ce_starsbot\u2069."
+                            } else {
+                                "Google does not offer a public API to read private Play Points balances. Open Play Points below to check your real balance, or sync it from @ce_starsbot."
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = qc.textSecondary
+                        )
+                        OutlinedButton(
+                            onClick = {
+                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/points"))
+                                runCatching { context.startActivity(intent) }
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, qc.accentBlue.copy(alpha = 0.5f)),
+                            modifier = Modifier.fillMaxWidth().height(48.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                                contentDescription = null,
+                                tint = qc.accentBlue,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = if (language.isArabic) "فتح Google Play Points" else "Open Google Play Points",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = qc.accentBlue
+                            )
+                        }
+                    }
+                }
                 OutlinedTextField(
                     value = displayName,
                     onValueChange = { displayName = it },

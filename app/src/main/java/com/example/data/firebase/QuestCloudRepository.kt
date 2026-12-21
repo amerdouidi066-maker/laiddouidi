@@ -228,7 +228,7 @@ class QuestCloudRepository(private val db: FirebaseFirestore) {
                     "telegramHandle" to "",
                     "telegramId" to "",
                     "telegramLinked" to false,
-                    "referralCode" to referralCode.ifBlank { "QH-${(1000..9999).random()}" }.take(32),
+                    "referralCode" to referralCode.ifBlank { "QV-${(1000..9999).random()}" }.take(32),
                     "invitesCount" to 0L,
                     "lastDailyClaimMs" to 0L,
                     "lastWeeklyClaimedWeekId" to "",
@@ -748,12 +748,15 @@ class QuestCloudRepository(private val db: FirebaseFirestore) {
 
     // --- Telegram Bot One-Time Pairing (@ce_starsbot) ---
 
+    private fun isValidPairingCode(code: String): Boolean =
+        code.matches(PAIRING_CODE_REGEX)
+
     suspend fun createTelegramLinkRequest(code: String): Result<Unit> {
         val cleanCode = code.trim()
         var docPath = "telegramLinkRequests/$cleanCode"
         return try {
             val uid = requireUserId()
-            require(cleanCode.matches(Regex("^[a-zA-Z0-9_-]{6,64}$"))) { "Invalid pairing code" }
+            require(isValidPairingCode(cleanCode)) { "Invalid pairing code" }
             val ref = db.collection("telegramLinkRequests").document(cleanCode)
             docPath = ref.path
             ref.set(
@@ -776,10 +779,12 @@ class QuestCloudRepository(private val db: FirebaseFirestore) {
     }
 
     fun observeTelegramLinkRequest(code: String): Flow<TelegramLinkRequestDoc?> = flow {
+        val cleanCode = code.trim()
         val uid = requireUserId()
-        val path = "telegramLinkRequests/$code"
+        require(isValidPairingCode(cleanCode)) { "Invalid pairing code" }
+        val path = "telegramLinkRequests/$cleanCode"
         emitAll(
-            db.collection("telegramLinkRequests").document(code)
+            db.collection("telegramLinkRequests").document(cleanCode)
                 .snapshots()
                 .map { snapshot ->
                     if (!snapshot.exists()) null
@@ -800,7 +805,7 @@ class QuestCloudRepository(private val db: FirebaseFirestore) {
         var docPath = "telegramLinkRequests/$cleanCode"
         return try {
             requireUserId()
-            if (cleanCode.isBlank()) return Result.success(Unit)
+            if (cleanCode.isBlank() || !isValidPairingCode(cleanCode)) return Result.success(Unit)
             val ref = db.collection("telegramLinkRequests").document(cleanCode)
             docPath = ref.path
             ref.delete().await()
@@ -811,6 +816,10 @@ class QuestCloudRepository(private val db: FirebaseFirestore) {
             handleFirestoreError(e, OperationType.DELETE, docPath)
             Result.failure(e)
         }
+    }
+
+    private companion object {
+        val PAIRING_CODE_REGEX = Regex("^[a-zA-Z0-9_-]{6,64}$")
     }
 }
 

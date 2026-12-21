@@ -295,7 +295,7 @@ fun ActiveAccountCard(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = account.displayName.take(1).uppercase(),
+                            text = account.displayName.ifBlank { account.email }.take(1).uppercase(),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = qc.accentBlue
@@ -304,7 +304,7 @@ fun ActiveAccountCard(
                     Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = account.email,
+                            text = "\u2066${account.email}\u2069",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
                             color = qc.textPrimary,

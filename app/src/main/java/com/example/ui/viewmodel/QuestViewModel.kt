@@ -238,7 +238,16 @@ class QuestViewModel(
         }
 
         val handle = profile?.telegramHandle.orEmpty()
+        val tgId = profile?.telegramId.orEmpty()
+        val linked = profile?.telegramLinked ?: false
+        val tokens = profile?.tokenBalance?.toInt() ?: _uiState.value.tokenBalance
+        val vipActive = profile?.vipActive ?: false
         val invites = profile?.invitesCount?.toInt() ?: 0
+
+        prefs.tokenBalance = tokens
+        prefs.telegramHandle = handle
+        prefs.telegramId = tgId
+        prefs.isTelegramLinked = linked
 
         _uiState.update { state ->
             state.copy(
@@ -247,11 +256,12 @@ class QuestViewModel(
                 onboardingCompleted = profile?.onboardingCompleted ?: true,
                 isDarkMode = darkMode,
                 language = language,
-                tokenBalance = profile?.tokenBalance?.toInt() ?: state.tokenBalance,
+                tokenBalance = tokens,
                 firstBoxFree = profile?.firstBoxFree ?: state.firstBoxFree,
                 telegramHandle = handle,
-                telegramId = profile?.telegramId.orEmpty(),
-                isTelegramLinked = profile?.telegramLinked ?: false,
+                telegramId = tgId,
+                isTelegramLinked = linked,
+                isVip = vipActive,
                 referralCode = profile?.referralCode?.ifBlank { state.referralCode } ?: state.referralCode,
                 invitesCount = invites,
                 lastDailyClaimMs = profile?.lastDailyClaimMs ?: state.lastDailyClaimMs,
@@ -295,7 +305,7 @@ class QuestViewModel(
             cloudRepo.addTrackedAccount(
                 email = email,
                 displayName = userDisplayName?.trim().orEmpty(),
-                tier = PlayTier.SILVER,
+                tier = PlayTier.BRONZE,
                 points = 0,
                 existingAccountIds = emptyList()
             ).onSuccess {
@@ -537,13 +547,15 @@ class QuestViewModel(
     // Telegram Reference Profile (Synced to Firestore)
     fun linkTelegram(handle: String, tgId: String, finishOnboarding: Boolean) {
         val cleanHandle = handle.trim().let { if (it.isNotBlank() && !it.startsWith("@")) "@$it" else it }
-            .ifBlank { "@guest_player" }
         val cleanId = tgId.trim().filter { it.isDigit() }
-            .ifBlank { (100_000_000..999_999_999).random().toString() }
+        if (cleanHandle.isBlank() && cleanId.isBlank()) {
+            toast("أدخل معرّف تيليجرام أو Telegram ID أولاً", "Please enter a Telegram handle or ID")
+            return
+        }
 
         viewModelScope.launch {
             cloudRepo.updateTelegramProfile(
-                handle = cleanHandle,
+                handle = cleanHandle.ifBlank { "tg_$cleanId" },
                 tgId = cleanId,
                 linked = true,
                 onboardingCompleted = if (finishOnboarding) true else null
@@ -629,20 +641,60 @@ class QuestViewModel(
                 .collect { doc ->
                     when (doc?.status) {
                         "approved" -> {
-                            val handle = doc.telegramHandle.ifBlank { "@tg_user" }
+                            val handle = doc.telegramHandle.ifBlank { "tg_${doc.telegramId}" }
                             val tgId = doc.telegramId
+                            val syncedTokens = doc.tokenBalance?.toInt()?.coerceIn(0, 1_000_000)
+                            val syncedTierKey = doc.playTier?.trim()?.uppercase(Locale.US)?.takeIf { key ->
+                                PlayTier.entries.any { it.key == key }
+                            }
+                            val syncedPoints = doc.playPoints?.toInt()?.coerceIn(0, 10_000_000)
+                            val vipActive = doc.vipActive ?: false
+
                             activePairingCode = null
-                            _uiState.update {
-                                it.copy(
+                            if (syncedTokens != null) {
+                                prefs.tokenBalance = syncedTokens
+                            }
+                            prefs.telegramHandle = handle
+                            prefs.telegramId = tgId
+                            prefs.isTelegramLinked = true
+
+                            _uiState.update { state ->
+                                state.copy(
                                     telegramHandle = handle,
                                     telegramId = tgId,
                                     isTelegramLinked = true,
-                                    telegramPairingState = TelegramPairingState.Approved(handle, tgId)
+                                    tokenBalance = syncedTokens ?: state.tokenBalance,
+                                    isVip = vipActive || state.isVip,
+                                    telegramPairingState = TelegramPairingState.Approved(
+                                        handle = handle,
+                                        telegramId = tgId,
+                                        syncedTokens = syncedTokens,
+                                        syncedTier = syncedTierKey,
+                                        syncedPoints = syncedPoints,
+                                        vipActive = vipActive
+                                    )
                                 )
                             }
+
+                            // If the bot sent Play Points tier/balance, reflect it on the active tracked account!
+                            val activeAcc = _uiState.value.activeAccount
+                            if (activeAcc != null && activeAcc.cloudId.isNotBlank() &&
+                                (syncedTierKey != null || syncedPoints != null)
+                            ) {
+                                val nextTier = syncedTierKey?.let { PlayTier.fromKey(it) } ?: PlayTier.fromKey(activeAcc.tier)
+                                val nextPoints = syncedPoints ?: activeAcc.points
+                                cloudRepo.updateTrackedAccount(
+                                    accountId = activeAcc.cloudId,
+                                    displayName = activeAcc.displayName,
+                                    tier = nextTier,
+                                    points = nextPoints,
+                                    active = activeAcc.isActive
+                                )
+                            }
+
                             toast(
-                                "تم توثيق حسابك مع ${TelegramBotConfig.BOT_HANDLE} بنجاح!",
-                                "Verified with ${TelegramBotConfig.BOT_HANDLE}!"
+                                "تم توثيق ومزامنة حسابك مع \u2066${TelegramBotConfig.BOT_HANDLE}\u2069 بنجاح!",
+                                "Verified & synced with ${TelegramBotConfig.BOT_HANDLE}!"
                             )
                             cloudRepo.deleteTelegramLinkRequest(code)
                         }

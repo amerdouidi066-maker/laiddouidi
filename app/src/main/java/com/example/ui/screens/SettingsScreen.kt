@@ -448,14 +448,34 @@ fun SettingsScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         if (state.isTelegramLinked) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = "\u2066${state.telegramHandle}\u2069",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = qc.textPrimary
+                                )
+                                if (state.isVip) {
+                                    Surface(
+                                        color = qc.amberSoft,
+                                        shape = RoundedCornerShape(8.dp)
+                                    ) {
+                                        Text(
+                                            text = "VIP",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = qc.amber,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
+                            }
                             Text(
-                                text = state.telegramHandle,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = qc.textPrimary
-                            )
-                            Text(
-                                text = "Telegram ID: ${state.telegramId}",
+                                text = if (state.telegramId.isNotBlank()) "Telegram ID: ${state.telegramId}"
+                                else if (lang.isArabic) "مرتبط بحساب تيليجرام" else "Linked to Telegram",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = qc.textSecondary
                             )
@@ -466,7 +486,7 @@ fun SettingsScreen(
                                 color = qc.textPrimary
                             )
                             Text(
-                                text = if (lang.isArabic) "اربط حسابك عبر @ce_starsbot بخطوة واحدة" else "Pair securely via @ce_starsbot",
+                                text = if (lang.isArabic) "اربط حسابك عبر \u2066@ce_starsbot\u2069 بخطوة واحدة" else "Pair securely via @ce_starsbot",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = qc.textSecondary
                             )

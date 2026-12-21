@@ -159,9 +159,9 @@ fun BoxesScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = if (state.isTelegramLinked) {
-                                if (isAr) "متصل بـ ${TelegramBotConfig.BOT_HANDLE}" else "Linked with ${TelegramBotConfig.BOT_HANDLE}"
+                                if (isAr) "متصل بـ \u2066${TelegramBotConfig.BOT_HANDLE}\u2069" else "Linked with ${TelegramBotConfig.BOT_HANDLE}"
                             } else {
-                                if (isAr) "مزايا البوت • ${TelegramBotConfig.BOT_HANDLE}" else "Bot Sync • ${TelegramBotConfig.BOT_HANDLE}"
+                                if (isAr) "مزايا البوت • \u2066${TelegramBotConfig.BOT_HANDLE}\u2069" else "Bot Sync • ${TelegramBotConfig.BOT_HANDLE}"
                             },
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,

@@ -55,7 +55,14 @@ sealed class TelegramPairingState {
     data object Idle : TelegramPairingState()
     data object Creating : TelegramPairingState()
     data class Waiting(val code: String, val deepLink: String) : TelegramPairingState()
-    data class Approved(val handle: String, val telegramId: String) : TelegramPairingState()
+    data class Approved(
+        val handle: String,
+        val telegramId: String,
+        val syncedTokens: Int? = null,
+        val syncedTier: String? = null,
+        val syncedPoints: Int? = null,
+        val vipActive: Boolean = false
+    ) : TelegramPairingState()
     data object Rejected : TelegramPairingState()
     data class Error(val messageAr: String, val messageEn: String) : TelegramPairingState()
 }
@@ -106,7 +113,8 @@ data class QuestUiState(
     val telegramHandle: String = "",
     val telegramId: String = "",
     val isTelegramLinked: Boolean = false,
-    val referralCode: String = "QH-7492",
+    val isVip: Boolean = false,
+    val referralCode: String = "QV-7492",
     val invitesCount: Int = 0,
     val lastDailyClaimMs: Long = 0L,
     val searchQuery: String = "",

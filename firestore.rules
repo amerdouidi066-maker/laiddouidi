@@ -63,6 +63,9 @@ service cloud.firestore {
              data.language is string && isValidLanguage(data.language) &&
              isValidStringList(data.completedBonusTaskIds, 50) &&
              data.onboardingCompleted is bool &&
+             (!('vipActive' in data) || data.vipActive is bool) &&
+             (!('playTier' in data) || data.playTier == null || (data.playTier is string && isValidTier(data.playTier))) &&
+             (!('playPoints' in data) || data.playPoints == null || (data.playPoints is int && data.playPoints >= 0 && data.playPoints <= 10000000)) &&
              isValidTimestamp(data.createdAt) &&
              isValidTimestamp(data.updatedAt);
     }
@@ -155,11 +158,15 @@ service cloud.firestore {
                          incoming().diff(existing()).affectedKeys().hasOnly([
                            'telegramHandle', 'telegramId', 'telegramLinked', 'onboardingCompleted', 'updatedAt'
                          ]) ||
-                         // Action: Update wallet balance, rewards, bonus tasks, or weekly claim state
-                         incoming().diff(existing()).affectedKeys().hasOnly([
-                           'tokenBalance', 'firstBoxFree', 'invitesCount', 'lastDailyClaimMs',
-                           'lastWeeklyClaimedWeekId', 'completedBonusTaskIds', 'updatedAt'
-                         ])
+                         // Action: Update wallet balance, rewards, bonus tasks, or weekly claim state (bounded delta)
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'tokenBalance', 'firstBoxFree', 'invitesCount', 'lastDailyClaimMs',
+                             'lastWeeklyClaimedWeekId', 'completedBonusTaskIds', 'updatedAt'
+                           ]) &&
+                           incoming().tokenBalance <= existing().tokenBalance + 1000 &&
+                           incoming().invitesCount <= existing().invitesCount + 10
+                         )
                        );
 
       allow delete: if isOwner(userId) && isValidId(userId);
@@ -302,6 +309,8 @@ service cloud.firestore {
 
       allow create: if isSignedIn() &&
                        isValidId(code) &&
+                       code.size() >= 6 &&
+                       code.size() <= 64 &&
                        incoming().keys().hasAll([
                          'userId', 'code', 'status', 'telegramId', 'telegramHandle', 'createdAt'
                        ]) &&

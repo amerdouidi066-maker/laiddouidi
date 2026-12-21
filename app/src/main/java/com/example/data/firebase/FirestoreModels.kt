@@ -23,10 +23,13 @@ data class UserProfileDoc(
     val invitesCount: Long = 0L,
     val lastDailyClaimMs: Long = 0L,
     val lastWeeklyClaimedWeekId: String = "",
-    val darkMode: Boolean = false,
+    val darkMode: Boolean = true,
     val language: String = AppLanguage.AR.name,
     val completedBonusTaskIds: List<String> = emptyList(),
     val onboardingCompleted: Boolean = true,
+    val vipActive: Boolean = false,
+    val playTier: String? = null,
+    val playPoints: Long? = null,
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 )
@@ -127,6 +130,11 @@ data class TelegramLinkRequestDoc(
     val status: String = "pending",
     val telegramId: String = "",
     val telegramHandle: String = "",
-    @ServerTimestamp val createdAt: Timestamp? = null
+    val tokenBalance: Long? = null,
+    val playTier: String? = null,
+    val playPoints: Long? = null,
+    val vipActive: Boolean? = null,
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null
 )
 

@@ -1,8 +1,5 @@
 package com.example.ui.screens
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -26,7 +23,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
-import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.WorkspacePremium
@@ -34,7 +30,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -55,7 +50,6 @@ import androidx.compose.ui.unit.dp
 import com.example.data.AppLanguage
 import com.example.data.Localized
 import com.example.data.TelegramBotConfig
-import com.example.security.SecurityGuard
 import com.example.ui.auth.GoogleSignInButton
 import com.example.ui.components.QuestDiamondLogo
 import com.example.ui.components.TopHeaderBar
@@ -74,7 +68,6 @@ fun AuthScreen(
     val qc = QuestTheme.colors
     val isAr = language.isArabic
     var errorMessage by remember { mutableStateOf<String?>(null) }
-    val apkSha1 = remember(context) { SecurityGuard.readSigningCertificateSha1(context) }
 
     Column(
         modifier = modifier
@@ -187,7 +180,7 @@ fun AuthScreen(
                             shape = RoundedCornerShape(10.dp)
                         ) {
                             Text(
-                                text = TelegramBotConfig.BOT_HANDLE,
+                                text = "\u2066${TelegramBotConfig.BOT_HANDLE}\u2069",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = qc.emerald,
                                 fontWeight = FontWeight.Bold,
@@ -257,7 +250,7 @@ fun AuthScreen(
                             )
                             Text(
                                 text = if (isAr)
-                                    "افتح البوت ${TelegramBotConfig.BOT_HANDLE} لتفعيل المزامنة"
+                                    "افتح البوت \u2066${TelegramBotConfig.BOT_HANDLE}\u2069 لتفعيل المزامنة"
                                 else
                                     "Open ${TelegramBotConfig.BOT_HANDLE} to activate bot sync",
                                 style = MaterialTheme.typography.labelSmall,
@@ -373,44 +366,12 @@ fun AuthScreen(
                             border = BorderStroke(1.dp, qc.danger.copy(alpha = 0.4f)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Text(
-                                    text = msg,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = qc.danger
-                                )
-                                if (apkSha1.isNotBlank()) {
-                                    Spacer(Modifier.height(8.dp))
-                                    OutlinedButton(
-                                        onClick = {
-                                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                            cm.setPrimaryClip(ClipData.newPlainText("SHA-1", apkSha1))
-                                            Toast.makeText(
-                                                context,
-                                                if (isAr) "تم نسخ بصمة SHA-1" else "SHA-1 copied",
-                                                Toast.LENGTH_SHORT
-                                            ).show()
-                                        },
-                                        shape = RoundedCornerShape(10.dp),
-                                        border = BorderStroke(1.dp, qc.danger.copy(alpha = 0.5f)),
-                                        modifier = Modifier.height(48.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.ContentCopy,
-                                            contentDescription = null,
-                                            tint = qc.danger,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(Modifier.width(6.dp))
-                                        Text(
-                                            text = if (isAr) "نسخ بصمة SHA-1" else "Copy SHA-1",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = qc.danger,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
-                                }
-                            }
+                            Text(
+                                text = msg,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = qc.danger,
+                                modifier = Modifier.padding(12.dp)
+                            )
                         }
                     }
 
