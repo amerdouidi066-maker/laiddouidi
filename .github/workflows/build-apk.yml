@@ -50,25 +50,40 @@ jobs:
           DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
         run: |
           if [ ! -f debug.keystore ]; then
-            if [ -f debug.keystore.base64 ]; then
-              base64 -d debug.keystore.base64 > debug.keystore
-            elif [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
+            if [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
               printf '%s' "$DEBUG_KEYSTORE_BASE64" | tr -d '\n\r ' | base64 -d > debug.keystore
               echo "Restored permanent debug.keystore from DEBUG_KEYSTORE_BASE64 secret"
-            else
-              echo "WARNING: No permanent debug.keystore found — generating temporary keystore (SHA-1 will change each run!)"
-              keytool -genkeypair -v \
-                -keystore debug.keystore \
-                -storepass android \
-                -alias androiddebugkey \
-                -keypass android \
-                -keyalg RSA \
-                -keysize 2048 \
-                -validity 10000 \
-                -dname "CN=Android Debug,O=Android,C=US"
+            elif [ -f debug.keystore.base64 ]; then
+              tr -d '\n\r ' < debug.keystore.base64 | base64 -d > debug.keystore
+              echo "Restored permanent debug.keystore from repository debug.keystore.base64"
             fi
           fi
-          keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | grep -E "SHA1:" || true
+          if [ -f debug.keystore ] && ! keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey >/dev/null 2>&1; then
+            echo "WARNING: Existing debug.keystore failed verification — removing invalid file"
+            rm -f debug.keystore
+          fi
+          if [ ! -f debug.keystore ]; then
+            echo "WARNING: No valid permanent debug.keystore found — generating temporary keystore (SHA-1 will change each run!)"
+            keytool -genkeypair -v \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          SHA_INFO="$(keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | grep -E 'SHA1:|SHA256:' || true)"
+          echo "$SHA_INFO"
+          if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+            {
+              echo "### APK Signing Fingerprints"
+              echo '```'
+              echo "$SHA_INFO"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Locate or restore google-services.json
         env:

@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -13,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.WorkspacePremium
@@ -30,6 +35,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -44,12 +50,14 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.data.AppLanguage
 import com.example.data.Localized
 import com.example.data.TelegramBotConfig
+import com.example.ui.auth.AuthErrorInfo
 import com.example.ui.auth.GoogleSignInButton
 import com.example.ui.components.QuestDiamondLogo
 import com.example.ui.components.TopHeaderBar
@@ -67,7 +75,7 @@ fun AuthScreen(
     val context = LocalContext.current
     val qc = QuestTheme.colors
     val isAr = language.isArabic
-    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var authError by remember { mutableStateOf<AuthErrorInfo?>(null) }
 
     Column(
         modifier = modifier
@@ -350,28 +358,95 @@ fun AuthScreen(
                     GoogleSignInButton(
                         language = language,
                         onAuthSuccess = {
-                            errorMessage = null
+                            authError = null
                             onAuthSuccess()
                         },
-                        onAuthError = { msg ->
-                            errorMessage = msg
+                        onAuthError = { info ->
+                            authError = info
                         }
                     )
 
-                    errorMessage?.let { msg ->
+                    authError?.let { info ->
                         Spacer(Modifier.height(12.dp))
+                        val isSoftCancel = info.isUserCancel
+                        val borderColor = if (isSoftCancel) qc.cardBorder else qc.danger.copy(alpha = 0.45f)
+                        val bgColor = if (isSoftCancel) qc.cardElevated else qc.dangerSoft
+                        val textColor = if (isSoftCancel) qc.textSecondary else qc.danger
+
                         Surface(
                             shape = RoundedCornerShape(14.dp),
-                            color = qc.dangerSoft,
-                            border = BorderStroke(1.dp, qc.danger.copy(alpha = 0.4f)),
+                            color = bgColor,
+                            border = BorderStroke(1.dp, borderColor),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text(
-                                text = msg,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = qc.danger,
-                                modifier = Modifier.padding(12.dp)
-                            )
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = info.message,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = textColor
+                                )
+
+                                info.technicalDetail?.let { detail ->
+                                    Text(
+                                        text = "\u2066$detail\u2069",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = textColor.copy(alpha = 0.85f),
+                                        fontFamily = FontFamily.Monospace
+                                    )
+                                }
+
+                                info.diagnosticSha1?.let { sha1 ->
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = qc.cardSurface.copy(alpha = 0.65f),
+                                        border = BorderStroke(1.dp, qc.danger.copy(alpha = 0.25f)),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(
+                                            text = "SHA-1:\n\u2066$sha1\u2069",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontFamily = FontFamily.Monospace,
+                                            color = qc.textPrimary,
+                                            textAlign = TextAlign.Start,
+                                            modifier = Modifier.padding(10.dp)
+                                        )
+                                    }
+                                    OutlinedButton(
+                                        onClick = {
+                                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                            cm?.setPrimaryClip(ClipData.newPlainText("SHA-1", sha1))
+                                            Toast.makeText(
+                                                context,
+                                                if (isAr) "تم نسخ بصمة SHA-1" else "SHA-1 copied",
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        },
+                                        shape = RoundedCornerShape(12.dp),
+                                        border = BorderStroke(1.dp, qc.danger.copy(alpha = 0.55f)),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 48.dp)
+                                            .testTag("copy_sha1_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.ContentCopy,
+                                            contentDescription = if (isAr) "نسخ بصمة SHA-1" else "Copy SHA-1",
+                                            tint = qc.danger,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(
+                                            text = if (isAr) "نسخ بصمة SHA-1" else "Copy SHA-1",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = qc.danger,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
 
