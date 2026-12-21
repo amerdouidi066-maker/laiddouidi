@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddCircleOutline
@@ -32,8 +33,8 @@ import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SportsEsports
-import androidx.compose.material.icons.rounded.Token
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -55,7 +56,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
@@ -64,6 +64,7 @@ import com.example.data.BoxFilter
 import com.example.data.BoxWithTasks
 import com.example.data.Localized
 import com.example.data.QuestUiState
+import com.example.data.TelegramBotConfig
 import com.example.ui.components.ActiveAccountCard
 import com.example.ui.components.GameEmblemBadge
 import com.example.ui.theme.QuestTheme
@@ -72,6 +73,7 @@ import com.example.ui.theme.QuestTheme
 fun BoxesScreen(
     state: QuestUiState,
     onSwitchAccountClick: () -> Unit,
+    onLinkBotClick: () -> Unit,
     onSearchChange: (String) -> Unit,
     onFilterChange: (BoxFilter) -> Unit,
     onBoxClick: (BoxWithTasks) -> Unit,
@@ -80,6 +82,7 @@ fun BoxesScreen(
 ) {
     val qc = QuestTheme.colors
     val lang = state.language
+    val isAr = lang.isArabic
     val filtered = state.filteredBoxes
 
     LazyVerticalGrid(
@@ -89,7 +92,7 @@ fun BoxesScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = modifier.fillMaxSize()
     ) {
-        // Active Account Card
+        // 1. Account Status Card
         item(span = { GridItemSpan(2) }) {
             ActiveAccountCard(
                 account = state.activeAccount,
@@ -98,13 +101,117 @@ fun BoxesScreen(
             )
         }
 
-        // Hero Banner with generated 3D Treasure Chest illustration
+        // 2. Gold Crown @ce_starsbot Sync Banner (Original Quest Vault style)
+        item(span = { GridItemSpan(2) }) {
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = if (qc.isDark) Color(0xFF141822) else qc.cardSurface,
+                border = BorderStroke(
+                    1.2.dp,
+                    if (state.isTelegramLinked) qc.emerald.copy(alpha = 0.65f) else Color(0xFFF59E0B).copy(alpha = 0.7f)
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .clickable { onLinkBotClick() }
+                    .testTag("home_bot_perks_banner")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.horizontalGradient(
+                                colors = if (state.isTelegramLinked) {
+                                    listOf(
+                                        qc.emerald.copy(alpha = if (qc.isDark) 0.14f else 0.08f),
+                                        Color.Transparent
+                                    )
+                                } else {
+                                    listOf(
+                                        Color(0xFFF59E0B).copy(alpha = if (qc.isDark) 0.16f else 0.10f),
+                                        Color.Transparent
+                                    )
+                                }
+                            )
+                        )
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (state.isTelegramLinked) qc.emeraldSoft
+                                else Color(0xFFF59E0B).copy(alpha = 0.2f)
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = if (state.isTelegramLinked) Icons.Rounded.CloudDone else Icons.Rounded.WorkspacePremium,
+                            contentDescription = null,
+                            tint = if (state.isTelegramLinked) qc.emerald else Color(0xFFFBBF24),
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (state.isTelegramLinked) {
+                                if (isAr) "متصل بـ ${TelegramBotConfig.BOT_HANDLE}" else "Linked with ${TelegramBotConfig.BOT_HANDLE}"
+                            } else {
+                                if (isAr) "مزايا البوت • ${TelegramBotConfig.BOT_HANDLE}" else "Bot Sync • ${TelegramBotConfig.BOT_HANDLE}"
+                            },
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = if (state.isTelegramLinked) qc.emerald else Color(0xFFFBBF24),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = if (isAr) {
+                                "صندوق بإعلانين • جائزة أسبوعية بإعلان"
+                            } else {
+                                "2-ad chests • 1-ad weekly prize"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = qc.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = if (state.isTelegramLinked) qc.emerald else Color(0xFFFBBF24)
+                    ) {
+                        Text(
+                            text = if (state.isTelegramLinked) {
+                                if (isAr) "متصل ✓" else "Linked ✓"
+                            } else {
+                                if (isAr) "ربط البوت" else "Link Bot"
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = if (state.isTelegramLinked) Color.White else Color(0xFF0B1120),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // 3. Sleek Dark-Blue Gradient Hero Banner with Treasure Chest
         item(span = { GridItemSpan(2) }) {
             Surface(
                 shape = RoundedCornerShape(22.dp),
-                color = qc.cardSurface,
-                border = BorderStroke(1.dp, qc.cardBorder),
-                modifier = Modifier.fillMaxWidth().height(126.dp)
+                color = Color(0xFF0D2148),
+                border = BorderStroke(1.dp, qc.accentBlue.copy(alpha = 0.45f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(118.dp)
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     Image(
@@ -119,9 +226,9 @@ fun BoxesScreen(
                             .background(
                                 Brush.horizontalGradient(
                                     colors = listOf(
-                                        Color(0xD90B152B),
-                                        Color(0x880B152B),
-                                        Color(0x220B152B)
+                                        Color(0xEB0B1B3E),
+                                        Color(0xB80E2554),
+                                        Color(0x330E2554)
                                     )
                                 )
                             )
@@ -135,70 +242,35 @@ fun BoxesScreen(
                             Icon(
                                 imageVector = Icons.Rounded.SportsEsports,
                                 contentDescription = null,
-                                tint = Color(0xFF93C5FD),
-                                modifier = Modifier.size(20.dp)
+                                tint = Color(0xFF60A5FA),
+                                modifier = Modifier.size(22.dp)
                             )
-                            Spacer(Modifier.width(6.dp))
+                            Spacer(Modifier.width(8.dp))
                             Text(
                                 text = Localized.gameBoxesHeader(lang),
-                                style = MaterialTheme.typography.headlineMedium,
+                                style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White
                             )
                         }
-                        Spacer(Modifier.height(4.dp))
-                        val freeBanner = if (state.firstBoxFree) {
-                            if (lang.isArabic) "صندوقك الأول مجاني بالكامل" else "Your first box unlock is FREE"
+                        Spacer(Modifier.height(6.dp))
+                        val subtitleText = if (isAr) {
+                            "اضغط لفتح أي صندوق • ${state.boxes.size} لعبة"
                         } else {
-                            if (lang.isArabic) "${state.boxes.size} صندوق متاح للمتابعة" else "${state.boxes.size} quest boxes ready to track"
+                            "Tap any chest to unlock • ${state.boxes.size} games"
                         }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Surface(
-                                color = Color.White.copy(alpha = 0.2f),
-                                shape = RoundedCornerShape(10.dp)
-                            ) {
-                                Text(
-                                    text = freeBanner,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = Color.White,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                )
-                            }
-                            if (state.botSyncedCount > 0) {
-                                Surface(
-                                    color = Color(0xFF10B981).copy(alpha = 0.9f),
-                                    shape = RoundedCornerShape(10.dp)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.CloudDone,
-                                            contentDescription = null,
-                                            tint = Color.White,
-                                            modifier = Modifier.size(13.dp)
-                                        )
-                                        Spacer(Modifier.width(4.dp))
-                                        Text(
-                                            text = if (lang.isArabic) "${state.botSyncedCount} من البوت" else "${state.botSyncedCount} Bot",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = Color.White,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
-                                }
-                            }
-                        }
+                        Text(
+                            text = subtitleText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFFDCE7FF),
+                            fontWeight = FontWeight.Medium
+                        )
                     }
                 }
             }
         }
 
-        // Search Bar
+        // 4. Pill Search Bar
         item(span = { GridItemSpan(2) }) {
             OutlinedTextField(
                 value = state.searchQuery,
@@ -229,7 +301,7 @@ fun BoxesScreen(
                     }
                 },
                 singleLine = true,
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(24.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedContainerColor = qc.cardSurface,
                     unfocusedContainerColor = qc.cardSurface,
@@ -242,7 +314,7 @@ fun BoxesScreen(
             )
         }
 
-        // Filter Chips Row (All with count, Ready with green badge, Popular)
+        // 5. Filter Pills Row (All chests • Ready • Popular)
         item(span = { GridItemSpan(2) }) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -255,7 +327,7 @@ fun BoxesScreen(
                     selected = state.activeFilter == BoxFilter.ALL,
                     badgeColor = if (state.activeFilter == BoxFilter.ALL) Color.White else qc.accentBlue,
                     onClick = { onFilterChange(BoxFilter.ALL) },
-                    modifier = Modifier.weight(1.15f).testTag("filter_all")
+                    modifier = Modifier.weight(1.18f).testTag("filter_all")
                 )
                 FilterChipPill(
                     label = Localized.filterReady(lang),
@@ -278,7 +350,7 @@ fun BoxesScreen(
             }
         }
 
-        // Game Quest Box Cards
+        // 6. 2-Column Game Chest Grid (matches desired layout)
         items(filtered, key = { it.box.boxId }) { item ->
             QuestBoxCard(
                 item = item,
@@ -308,7 +380,7 @@ fun BoxesScreen(
                         )
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            text = if (lang.isArabic) "لا توجد صناديق مطابقة لبحثك" else "No matching game boxes found",
+                            text = if (isAr) "لا توجد صناديق مطابقة لبحثك" else "No matching game boxes found",
                             style = MaterialTheme.typography.titleSmall,
                             color = qc.textPrimary
                         )
@@ -317,7 +389,7 @@ fun BoxesScreen(
             }
         }
 
-        // Add Custom Box CTA at bottom of grid
+        // 7. Add Custom Box Button
         item(span = { GridItemSpan(2) }) {
             Surface(
                 shape = RoundedCornerShape(18.dp),
@@ -366,12 +438,12 @@ private fun FilterChipPill(
 ) {
     val qc = QuestTheme.colors
     Surface(
-        shape = RoundedCornerShape(22.dp),
-        color = if (selected) qc.accentBlue else qc.cardSurface,
-        border = BorderStroke(1.dp, if (selected) qc.accentBlue else qc.cardBorder),
+        shape = RoundedCornerShape(24.dp),
+        color = if (selected) Color(0xFF2563EB) else qc.cardSurface,
+        border = BorderStroke(1.dp, if (selected) Color(0xFF3B82F6) else qc.cardBorder),
         modifier = modifier
             .height(48.dp)
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(24.dp))
             .clickable { onClick() }
     ) {
         Row(
@@ -408,7 +480,7 @@ private fun FilterChipPill(
                 Spacer(Modifier.width(5.dp))
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = if (selected) Color.White.copy(alpha = 0.25f) else badgeColor.copy(alpha = 0.16f)
+                    color = if (selected) Color.White.copy(alpha = 0.25f) else badgeColor.copy(alpha = 0.18f)
                 ) {
                     Text(
                         text = "$count",
@@ -431,6 +503,7 @@ private fun QuestBoxCard(
     onClick: () -> Unit
 ) {
     val qc = QuestTheme.colors
+    val isAr = language.isArabic
     val box = item.box
     val progress = if (item.totalCount > 0) item.completedCount.toFloat() / item.totalCount else 0f
 
@@ -439,11 +512,12 @@ private fun QuestBoxCard(
         color = qc.cardSurface,
         border = BorderStroke(
             width = if (box.isUnlocked) 1.4.dp else 1.dp,
-            color = if (box.rewardClaimed) qc.emerald.copy(alpha = 0.5f)
-            else if (box.isUnlocked) qc.accentBlue.copy(alpha = 0.45f)
-            else qc.cardBorder
+            color = when {
+                box.rewardClaimed -> qc.emerald.copy(alpha = 0.55f)
+                box.isUnlocked -> qc.accentBlue.copy(alpha = 0.5f)
+                else -> qc.cardBorder
+            }
         ),
-        tonalElevation = 1.dp,
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
@@ -451,15 +525,18 @@ private fun QuestBoxCard(
             .testTag("box_card_${box.boxId}")
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
+            // Top horizontal row: leading game icon + title + compact pill badge
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                GameEmblemBadge(box = box, size = 54.dp)
+
                 Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = if (language.isArabic) box.nameAr else box.name,
+                            text = if (isAr) box.nameAr else box.name,
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
                             color = qc.textPrimary,
@@ -472,123 +549,85 @@ private fun QuestBoxCard(
                             Icon(
                                 imageVector = Icons.Rounded.LocalFireDepartment,
                                 contentDescription = null,
-                                tint = qc.amber,
-                                modifier = Modifier.size(16.dp)
+                                tint = Color(0xFFF97316),
+                                modifier = Modifier.size(15.dp)
                             )
                         }
                     }
-                    Spacer(Modifier.height(4.dp))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(
-                            text = box.category,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = qc.textMuted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
+
+                    Spacer(Modifier.height(6.dp))
+
+                    // Compact Ad / Progress Badge Pill
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (box.isUnlocked || adWatchedCount > 0) qc.emeraldSoft else qc.cardElevated,
+                        border = BorderStroke(
+                            0.8.dp,
+                            if (box.isUnlocked || adWatchedCount > 0) qc.emerald.copy(alpha = 0.45f) else qc.cardBorder
                         )
-                        if (item.isFromBot) {
-                            Surface(
-                                color = qc.emeraldSoft,
-                                shape = RoundedCornerShape(6.dp)
-                            ) {
-                                Text(
-                                    text = if (language.isArabic) "بوت" else "BOT",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = qc.emerald,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
-                                )
-                            }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (box.isUnlocked) Icons.Rounded.CheckCircle else Icons.Rounded.PlayCircle,
+                                contentDescription = null,
+                                tint = if (box.isUnlocked || adWatchedCount > 0) qc.emerald else qc.accentBlue,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = when {
+                                    box.isUnlocked -> "${item.completedCount}/${item.totalCount}"
+                                    adWatchedCount > 0 -> "$adWatchedCount/2"
+                                    else -> if (isAr) "إعلانان" else "2 Ads"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = if (box.isUnlocked || adWatchedCount > 0) qc.emerald else qc.textSecondary,
+                                maxLines = 1
+                            )
                         }
                     }
                 }
-                Spacer(Modifier.width(6.dp))
-                GameEmblemBadge(box = box, size = 56.dp)
             }
 
-            Spacer(Modifier.height(10.dp))
-
             if (box.isUnlocked) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "${item.completedCount}/${item.totalCount}",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = if (item.allTasksDone) qc.emerald else qc.accentBlue
-                    )
-                    Text(
-                        text = "+${box.rewardPointsHint} ${Localized.pointsUnit(language)}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = qc.emerald,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Spacer(Modifier.height(5.dp))
+                Spacer(Modifier.height(10.dp))
                 LinearProgressIndicator(
                     progress = { progress },
                     color = if (item.allTasksDone) qc.emerald else qc.accentBlue,
                     trackColor = qc.cardElevated,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(6.dp)
+                        .height(5.dp)
                         .clip(RoundedCornerShape(4.dp))
                 )
             } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.PlayCircle,
-                        contentDescription = null,
-                        tint = if (adWatchedCount > 0) qc.emerald else qc.accentBlue,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(Modifier.width(5.dp))
-                    Text(
-                        text = if (adWatchedCount > 0) {
-                            if (language.isArabic) "إعلان $adWatchedCount/2 مكتمل" else "Ad $adWatchedCount/2 done"
-                        } else {
-                            if (language.isArabic) "إعلانان للفتح (2)" else "2 Ads to unlock"
-                        },
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (adWatchedCount > 0) qc.emerald else qc.textSecondary,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
+                Spacer(Modifier.height(12.dp))
             }
-
-            Spacer(Modifier.height(10.dp))
 
             val buttonContainer = when {
                 box.rewardClaimed -> qc.emerald
-                box.isUnlocked -> qc.accentBlue
-                else -> qc.accentBlue
+                box.isUnlocked -> Color(0xFF2563EB)
+                else -> Color(0xFF3B82F6)
             }
             val buttonLabel = when {
                 box.rewardClaimed -> Localized.boxCompleted(language)
                 box.isUnlocked -> Localized.continueBox(language)
-                adWatchedCount > 0 -> if (language.isArabic) "إعلان (2/2)" else "Watch Ad (2/2)"
-                else -> if (language.isArabic) "فتح (إعلانان)" else "Unlock (2 Ads)"
+                adWatchedCount > 0 -> if (isAr) "إعلان (2/2)" else "Ad (2/2)"
+                else -> if (isAr) "فتح" else "Unlock"
             }
             val buttonIcon = when {
                 box.rewardClaimed -> Icons.Rounded.CheckCircle
                 box.isUnlocked -> Icons.Rounded.LockOpen
-                else -> Icons.Rounded.PlayCircle
+                else -> Icons.Rounded.Lock
             }
 
             Button(
                 onClick = onClick,
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(22.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = buttonContainer,
                     contentColor = Color.White
@@ -606,7 +645,7 @@ private fun QuestBoxCard(
                 Spacer(Modifier.width(6.dp))
                 Text(
                     text = buttonLabel,
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis

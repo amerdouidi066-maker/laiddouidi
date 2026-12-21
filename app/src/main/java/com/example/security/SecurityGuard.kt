@@ -90,8 +90,14 @@ object SecurityGuard {
         )
     }
 
+    fun readSigningCertificateSha1(context: Context): String =
+        readSigningCertificateDigest(context, "SHA-1")
+
+    private fun readSigningCertificateSha256(context: Context): String =
+        readSigningCertificateDigest(context, "SHA-256")
+
     @Suppress("DEPRECATION")
-    private fun readSigningCertificateSha256(context: Context): String {
+    private fun readSigningCertificateDigest(context: Context, algorithm: String): String {
         return runCatching {
             val pm = context.packageManager
             val certBytes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -111,7 +117,7 @@ object SecurityGuard {
                 info.signatures?.firstOrNull()?.toByteArray()
             } ?: return@runCatching ""
 
-            val digest = MessageDigest.getInstance("SHA-256").digest(certBytes)
+            val digest = MessageDigest.getInstance(algorithm).digest(certBytes)
             digest.joinToString(":") { "%02X".format(it) }
         }.getOrDefault("")
     }

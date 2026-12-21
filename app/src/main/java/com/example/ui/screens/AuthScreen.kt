@@ -1,5 +1,11 @@
 package com.example.ui.screens
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -19,12 +25,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CloudDone
-import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material.icons.rounded.Token
+import androidx.compose.material.icons.rounded.WorkspacePremium
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,12 +46,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.example.data.AppLanguage
 import com.example.data.Localized
+import com.example.data.TelegramBotConfig
+import com.example.security.SecurityGuard
 import com.example.ui.auth.GoogleSignInButton
 import com.example.ui.components.QuestDiamondLogo
 import com.example.ui.components.TopHeaderBar
@@ -56,8 +70,11 @@ fun AuthScreen(
     onAuthSuccess: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val qc = QuestTheme.colors
+    val isAr = language.isArabic
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    val apkSha1 = remember(context) { SecurityGuard.readSigningCertificateSha1(context) }
 
     Column(
         modifier = modifier
@@ -65,7 +82,7 @@ fun AuthScreen(
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        qc.accentBlueSoft.copy(alpha = if (qc.isDark) 0.35f else 0.65f),
+                        if (qc.isDark) Color(0xFF0B1530) else qc.accentBlueSoft.copy(alpha = 0.65f),
                         qc.background,
                         qc.background
                     )
@@ -85,124 +102,213 @@ fun AuthScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 20.dp),
+                .padding(horizontal = 20.dp, vertical = 18.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(6.dp))
+
+            // Rounded HD Brand Emblem with glowing gold/blue ring
             Box(
                 modifier = Modifier
-                    .size(104.dp)
-                    .clip(RoundedCornerShape(28.dp))
+                    .size(96.dp)
+                    .clip(RoundedCornerShape(26.dp))
                     .background(
                         Brush.linearGradient(
                             colors = listOf(
-                                qc.accentBlue.copy(alpha = 0.85f),
-                                qc.emerald.copy(alpha = 0.65f),
-                                qc.amber.copy(alpha = 0.85f)
+                                Color(0xFFF59E0B),
+                                qc.accentBlue,
+                                qc.emerald
                             )
                         )
                     )
                     .padding(2.5.dp),
                 contentAlignment = Alignment.Center
             ) {
-                QuestDiamondLogo(size = 99.dp)
+                QuestDiamondLogo(size = 91.dp)
             }
-            Spacer(Modifier.height(16.dp))
+
+            Spacer(Modifier.height(14.dp))
+
             Text(
                 text = Localized.appTitle(language),
-                style = MaterialTheme.typography.displaySmall,
+                style = MaterialTheme.typography.headlineLarge,
                 fontWeight = FontWeight.Bold,
                 color = qc.textPrimary,
                 textAlign = TextAlign.Center
             )
-            Spacer(Modifier.height(8.dp))
+
+            Spacer(Modifier.height(6.dp))
+
             Text(
-                text = Localized.onboardingSubtitle(language),
-                style = MaterialTheme.typography.bodyLarge,
+                text = if (isAr)
+                    "اربط حساب تيليجرام ثم سجّل دخول Google لفتح صناديق المهام والمكافآت."
+                else
+                    "Connect your Telegram bot first, then sign in with Google to unlock chests & rewards.",
+                style = MaterialTheme.typography.bodyMedium,
                 color = qc.textSecondary,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.widthIn(max = 360.dp)
             )
 
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(18.dp))
 
-            // Limited-Time Offer Banner
+            // Perks Summary Banner (Matches Quest Vault x @ce_starsbot)
             Surface(
-                shape = RoundedCornerShape(22.dp),
+                shape = RoundedCornerShape(20.dp),
                 color = qc.cardSurface,
-                border = BorderStroke(1.2.dp, qc.emerald.copy(alpha = 0.55f)),
+                border = BorderStroke(1.2.dp, Color(0xFFF59E0B).copy(alpha = 0.55f)),
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 460.dp)
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
+                Column(modifier = Modifier.padding(14.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Surface(
-                            color = qc.emeraldSoft,
-                            shape = RoundedCornerShape(20.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.LocalFireDepartment,
-                                    contentDescription = null,
-                                    tint = qc.emerald,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(Modifier.width(4.dp))
-                                Text(
-                                    text = Localized.limitedOffer(language),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = qc.emerald,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Rounded.WorkspacePremium,
+                                contentDescription = null,
+                                tint = Color(0xFFF59E0B),
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = if (isAr) "مزايا التطبيق × البوت" else "App × Bot Perks",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFFF59E0B)
+                            )
                         }
                         Surface(
-                            color = qc.amberSoft,
-                            shape = RoundedCornerShape(20.dp)
+                            color = qc.emeraldSoft,
+                            shape = RoundedCornerShape(10.dp)
                         ) {
                             Text(
-                                text = "v1.4.0",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = qc.amber,
+                                text = TelegramBotConfig.BOT_HANDLE,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = qc.emerald,
                                 fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                             )
                         }
                     }
-                    Spacer(Modifier.height(14.dp))
+
+                    Spacer(Modifier.height(12.dp))
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        AuthOfferMiniCard(
-                            title = Localized.chestUnlock(language),
-                            oldValue = "3",
-                            newValue = "2",
-                            isFree = false,
+                        PerkMiniTile(
+                            label = if (isAr) "فتح الصندوق" else "Chest Unlock",
+                            value = if (isAr) "إعلانان (2)" else "2 Ads",
+                            accent = qc.accentBlue,
                             modifier = Modifier.weight(1f)
                         )
-                        AuthOfferMiniCard(
-                            title = Localized.weeklyPrize(language),
-                            oldValue = "1",
-                            newValue = Localized.freeLabel(language),
-                            isFree = true,
+                        PerkMiniTile(
+                            label = if (isAr) "الجائزة الأسبوعية" else "Weekly Prize",
+                            value = if (isAr) "إعلان واحد (1)" else "1 Ad",
+                            accent = qc.emerald,
                             modifier = Modifier.weight(1f)
                         )
                     }
                 }
             }
 
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(16.dp))
 
-            // Official Google Sign-In Card
+            // STEP 1: Connect Telegram Bot FIRST
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = qc.cardSurface,
+                border = BorderStroke(1.2.dp, qc.accentBlue.copy(alpha = 0.55f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 460.dp)
+            ) {
+                Column(modifier = Modifier.padding(18.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFFF59E0B)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "1",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF090D16)
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (isAr) "اربط حساب تيليجرام أولاً" else "Link Telegram Account First",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = qc.textPrimary
+                            )
+                            Text(
+                                text = if (isAr)
+                                    "افتح البوت ${TelegramBotConfig.BOT_HANDLE} لتفعيل المزامنة"
+                                else
+                                    "Open ${TelegramBotConfig.BOT_HANDLE} to activate bot sync",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = qc.textSecondary
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(14.dp))
+
+                    Button(
+                        onClick = {
+                            val url = "https://t.me/${TelegramBotConfig.BOT_USERNAME}"
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                            }.onFailure {
+                                Toast.makeText(
+                                    context,
+                                    if (isAr) "تعذّر فتح تيليجرام" else "Unable to open Telegram",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        },
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF229ED9),
+                            contentColor = Color.White
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp)
+                            .testTag("auth_connect_telegram_bot_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.Send,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = if (isAr) "الربط عبر بوت تيليجرام" else "Connect via Telegram Bot",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
+
+            // STEP 2: Official Google Sign-In
             Surface(
                 shape = RoundedCornerShape(22.dp),
                 color = qc.cardSurface,
@@ -211,34 +317,34 @@ fun AuthScreen(
                     .fillMaxWidth()
                     .widthIn(max = 460.dp)
             ) {
-                Column(modifier = Modifier.padding(20.dp)) {
+                Column(modifier = Modifier.padding(18.dp)) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(38.dp)
+                                .size(30.dp)
                                 .clip(CircleShape)
-                                .background(qc.accentBlueSoft),
+                                .background(qc.accentBlue),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.CloudDone,
-                                contentDescription = null,
-                                tint = qc.accentBlue,
-                                modifier = Modifier.size(20.dp)
+                            Text(
+                                text = "2",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
                             )
                         }
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = if (language.isArabic) "تسجيل الدخول والمزامنة السحابية" else "Sign In & Cloud Sync",
+                                text = if (isAr) "الدخول عبر حساب Google" else "Sign In with Google",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = qc.textPrimary
                             )
                             Text(
-                                text = if (language.isArabic) "عبر Google الرسمي" else "Powered by Google Sign-In",
+                                text = if (isAr) "لحفظ التقدم والموافقة المباشرة من البوت" else "Saves progress & enables live bot approval",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = qc.emerald,
                                 fontWeight = FontWeight.Bold
@@ -246,17 +352,7 @@ fun AuthScreen(
                         }
                     }
 
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        text = if (language.isArabic)
-                            "سجّل الدخول بحساب Google عبر نافذة أندرويد الرسمية لحفظ ومزامنة حسابات التتبع وصناديق المهام والسجل الأسبوعي بأمان على السحابة."
-                        else
-                            "Sign in with Google using Android's official dialog to securely back up and sync your tracked profiles, quest boxes, and weekly logs in the cloud.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = qc.textSecondary
-                    )
-
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(14.dp))
 
                     GoogleSignInButton(
                         language = language,
@@ -270,22 +366,56 @@ fun AuthScreen(
                     )
 
                     errorMessage?.let { msg ->
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(12.dp))
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(14.dp),
                             color = qc.dangerSoft,
+                            border = BorderStroke(1.dp, qc.danger.copy(alpha = 0.4f)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text(
-                                text = msg,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = qc.danger,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                            )
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Text(
+                                    text = msg,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = qc.danger
+                                )
+                                if (apkSha1.isNotBlank()) {
+                                    Spacer(Modifier.height(8.dp))
+                                    OutlinedButton(
+                                        onClick = {
+                                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                            cm.setPrimaryClip(ClipData.newPlainText("SHA-1", apkSha1))
+                                            Toast.makeText(
+                                                context,
+                                                if (isAr) "تم نسخ بصمة SHA-1" else "SHA-1 copied",
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        },
+                                        shape = RoundedCornerShape(10.dp),
+                                        border = BorderStroke(1.dp, qc.danger.copy(alpha = 0.5f)),
+                                        modifier = Modifier.height(48.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.ContentCopy,
+                                            contentDescription = null,
+                                            tint = qc.danger,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            text = if (isAr) "نسخ بصمة SHA-1" else "Copy SHA-1",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = qc.danger,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
 
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(12.dp))
+
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -294,13 +424,13 @@ fun AuthScreen(
                             imageVector = Icons.Rounded.Shield,
                             contentDescription = null,
                             tint = qc.emerald,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(15.dp)
                         )
                         Text(
-                            text = if (language.isArabic)
-                                "لا يطلب التطبيق كلمة مرور Google أبداً • مصادقة رسمية آمنة"
+                            text = if (isAr)
+                                "مصادقة رسمية آمنة • لا يطلب التطبيق كلمة مرور Google"
                             else
-                                "Never asks for your Google password • Official Android auth",
+                                "Official Android Auth • Never asks for your password",
                             style = MaterialTheme.typography.labelSmall,
                             color = qc.textMuted
                         )
@@ -308,24 +438,16 @@ fun AuthScreen(
                 }
             }
 
-            Spacer(Modifier.height(20.dp))
-            Text(
-                text = if (language.isArabic) "تطبيق مستقل لتتبع المهام • مزامنة سحابية آمنة"
-                else "Independent Quest Tracker • Secure Cloud Sync",
-                style = MaterialTheme.typography.bodySmall,
-                color = qc.textMuted
-            )
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(18.dp))
         }
     }
 }
 
 @Composable
-private fun AuthOfferMiniCard(
-    title: String,
-    oldValue: String,
-    newValue: String,
-    isFree: Boolean,
+private fun PerkMiniTile(
+    label: String,
+    value: String,
+    accent: Color,
     modifier: Modifier = Modifier
 ) {
     val qc = QuestTheme.colors
@@ -337,43 +459,26 @@ private fun AuthOfferMiniCard(
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Text(
-                text = title,
-                style = MaterialTheme.typography.labelMedium,
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
                 color = qc.textSecondary,
                 maxLines = 1
             )
-            Spacer(Modifier.height(6.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Text(
-                    text = oldValue,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = qc.textMuted,
-                    textDecoration = TextDecoration.LineThrough
-                )
+            Spacer(Modifier.height(4.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    imageVector = Icons.Rounded.Token,
+                    imageVector = Icons.Rounded.PlayCircle,
                     contentDescription = null,
-                    tint = qc.textMuted,
-                    modifier = Modifier.size(14.dp)
+                    tint = accent,
+                    modifier = Modifier.size(16.dp)
                 )
-                Text("›", color = qc.textMuted)
+                Spacer(Modifier.width(5.dp))
                 Text(
-                    text = newValue,
+                    text = value,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = qc.emerald
+                    color = accent
                 )
-                if (!isFree) {
-                    Icon(
-                        imageVector = Icons.Rounded.Token,
-                        contentDescription = null,
-                        tint = qc.emerald,
-                        modifier = Modifier.size(14.dp)
-                    )
-                }
             }
         }
     }

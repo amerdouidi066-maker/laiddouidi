@@ -98,7 +98,7 @@ data class QuestUiState(
     val isLoaded: Boolean = false,
     val onboardingCompleted: Boolean = false,
     val isLinkingAccount: Boolean = false,
-    val isDarkMode: Boolean = false,
+    val isDarkMode: Boolean = true,
     val language: AppLanguage = AppLanguage.AR,
     val currentTab: MainTab = MainTab.BOXES,
     val tokenBalance: Int = 6,

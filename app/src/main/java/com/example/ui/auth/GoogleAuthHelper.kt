@@ -39,7 +39,10 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.NoCredentialException
 import com.example.data.AppLanguage
+import com.example.security.SecurityGuard
 import com.example.ui.theme.QuestTheme
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
@@ -68,6 +71,31 @@ private fun resolveWebClientId(context: Context): String? {
         context.getString(resId).takeIf { it.isNotBlank() }
     } catch (_: Exception) {
         null
+    }
+}
+
+private fun buildFriendlyAuthError(context: Context, error: Throwable): String {
+    val raw = error.localizedMessage.orEmpty()
+    val sha1 = SecurityGuard.readSigningCertificateSha1(context)
+    val shaHint = if (sha1.isNotBlank()) "\nSHA-1: $sha1" else ""
+    return when {
+        raw.contains("10") ||
+            raw.contains("DEVELOPER_ERROR", ignoreCase = true) ||
+            raw.contains("caller", ignoreCase = true) ||
+            raw.contains("SHA", ignoreCase = true) ->
+            "لم يقبل Google التحقق من بصمة هذا البناء (SHA-1). انسخ البصمة بالأسفل وأضفها في Firebase Console ثم أعد المحاولة.$shaHint"
+
+        error is NoCredentialException || raw.contains("no credential", ignoreCase = true) ->
+            "لا يوجد حساب Google متاح عبر مدير الحسابات حالياً. تأكد من تسجيل الدخول في Google Play ثم أعد المحاولة.$shaHint"
+
+        error is GetCredentialCancellationException ->
+            "أُلغيت أو تعذّرت نافذة تسجيل الدخول (${raw.ifBlank { "تحقق من مطابقة SHA-1 في Firebase" }}).$shaHint"
+
+        raw.contains("network", ignoreCase = true) ->
+            "تعذّر الاتصال بخوادم Google. تحقق من الإنترنت وحاول مجدداً."
+
+        else ->
+            "${raw.ifBlank { "تعذّر تسجيل الدخول عبر Google" }}$shaHint"
     }
 }
 
@@ -127,20 +155,34 @@ fun onGoogleSignInClicked(
     onAuthCancelled: () -> Unit = {}
 ) {
     val activity = context.findActivity() ?: run {
-        onAuthError("Unable to launch Google Sign-In without an Activity context")
+        onAuthError("تعذّر تشغيل نافذة تسجيل الدخول (Activity غير متوفرة).")
         return
     }
     val clientId = resolveWebClientId(context) ?: run {
-        onAuthError("Google Sign-In configuration missing: google-services.json not included in this build")
+        onAuthError("ملف إعداد Google غير مكتمل (default_web_client_id مفقود). تأكد من وجود google-services.json الصحيح وتفعيل Google Sign-In في Firebase.")
         return
     }
-    val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
-    val request = GetCredentialRequest.Builder()
-        .addCredentialOption(signInOption)
-        .build()
     scope.launch {
         try {
-            val cred = credentialManager.getCredential(activity, request).credential
+            val cred = try {
+                val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
+                credentialManager.getCredential(
+                    activity,
+                    GetCredentialRequest.Builder().addCredentialOption(signInOption).build()
+                ).credential
+            } catch (noCred: NoCredentialException) {
+                Log.w("Auth", "Primary Google Sign-In returned NoCredential, retrying with GoogleIdOption", noCred)
+                val fallbackOption = GetGoogleIdOption.Builder()
+                    .setFilterByAuthorizedAccounts(false)
+                    .setServerClientId(clientId)
+                    .setAutoSelectEnabled(false)
+                    .build()
+                credentialManager.getCredential(
+                    activity,
+                    GetCredentialRequest.Builder().addCredentialOption(fallbackOption).build()
+                ).credential
+            }
+
             if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                 val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
                 Firebase.auth.signInWithCredential(
@@ -148,24 +190,19 @@ fun onGoogleSignInClicked(
                 ).await()
                 onAuthSuccess()
             } else {
-                onAuthError("Unexpected credential type")
+                onAuthError("نوع بيانات الاعتماد غير متوقع. حاول مرة أخرى.")
             }
-        } catch (e: GetCredentialCancellationException) {
-            Log.w("Auth", "Google Sign-In flow cancelled or dismissed: ${e.message}", e)
-            onAuthCancelled()
         } catch (e: CancellationException) {
             throw e
+        } catch (e: GetCredentialCancellationException) {
+            Log.w("Auth", "Google Sign-In cancelled/dismissed: ${e.message}", e)
+            onAuthError(buildFriendlyAuthError(context, e))
+        } catch (e: GetCredentialException) {
+            Log.e("Auth", "CredentialManager failed", e)
+            onAuthError(buildFriendlyAuthError(context, e))
         } catch (e: Exception) {
             Log.e("Auth", "Google Sign-In failed", e)
-            val raw = e.localizedMessage.orEmpty()
-            val friendly = when {
-                raw.contains("10") || raw.contains("DEVELOPER_ERROR", ignoreCase = true) ->
-                    "تعذّر التحقق من بصمة التطبيق (SHA-1). أضف SHA-1 من GitHub Actions إلى Firebase Console."
-                raw.contains("no credential", ignoreCase = true) ->
-                    "لا يوجد حساب Google متاح على الجهاز حالياً. أضف حساب Google في إعدادات الهاتف ثم حاول مجدداً."
-                else -> raw.ifBlank { "Sign in failed" }
-            }
-            onAuthError(friendly)
+            onAuthError(buildFriendlyAuthError(context, e))
         }
     }
 }
@@ -198,12 +235,18 @@ fun GoogleSignInButton(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val credentialManager = remember(context) { CredentialManager.create(context) }
+    val credentialManager = remember(context) {
+        runCatching { CredentialManager.create(context) }.getOrNull()
+    }
     var isLoading by remember { mutableStateOf(false) }
     val qc = QuestTheme.colors
 
     Button(
         onClick = {
+            if (credentialManager == null) {
+                onAuthError("خدمات Google Play / Credential Manager غير متاحة على هذا الجهاز.")
+                return@Button
+            }
             isLoading = true
             onGoogleSignInClicked(
                 context = context,
@@ -224,20 +267,20 @@ fun GoogleSignInButton(
         },
         enabled = !isLoading,
         shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, if (qc.isDark) qc.cardBorder else Color(0xFFDADCE0)),
+        border = BorderStroke(1.dp, if (qc.isDark) qc.accentBlue.copy(alpha = 0.55f) else Color(0xFFDADCE0)),
         colors = ButtonDefaults.buttonColors(
-            containerColor = if (qc.isDark) qc.cardElevated else Color.White,
-            contentColor = qc.textPrimary,
+            containerColor = if (qc.isDark) qc.accentBlue else Color.White,
+            contentColor = if (qc.isDark) Color.White else qc.textPrimary,
             disabledContainerColor = if (qc.isDark) qc.cardElevated.copy(alpha = 0.7f) else Color(0xFFF1F3F4)
         ),
         modifier = modifier
             .fillMaxWidth()
-            .height(54.dp)
+            .height(52.dp)
             .testTag("google_sign_in_button")
     ) {
         if (isLoading) {
             CircularProgressIndicator(
-                color = qc.accentBlue,
+                color = if (qc.isDark) Color.White else qc.accentBlue,
                 strokeWidth = 2.5.dp,
                 modifier = Modifier.size(22.dp)
             )
@@ -249,7 +292,7 @@ fun GoogleSignInButton(
                 Icon(
                     imageVector = Icons.Rounded.AccountCircle,
                     contentDescription = null,
-                    tint = qc.accentBlue,
+                    tint = if (qc.isDark) Color.White else qc.accentBlue,
                     modifier = Modifier.size(22.dp)
                 )
                 Spacer(Modifier.width(10.dp))

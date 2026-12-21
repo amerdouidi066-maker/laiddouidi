@@ -60,6 +60,7 @@ fun OnboardingScreen(
     state: QuestUiState,
     onToggleLanguage: () -> Unit,
     onToggleTheme: () -> Unit,
+    onStartBotPairing: () -> Unit,
     onLinkTelegram: (handle: String, id: String) -> Unit,
     onSkip: () -> Unit,
     modifier: Modifier = Modifier
@@ -299,10 +300,16 @@ fun OnboardingScreen(
                             )
                             Spacer(Modifier.height(16.dp))
                             Button(
-                                onClick = { onLinkTelegram(handle, tgId) },
+                                onClick = {
+                                    if (handle.isNotBlank() || tgId.isNotBlank()) {
+                                        onLinkTelegram(handle, tgId)
+                                    } else {
+                                        onStartBotPairing()
+                                    }
+                                },
                                 shape = RoundedCornerShape(14.dp),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = qc.accentBlue,
+                                    containerColor = Color(0xFF229ED9),
                                     contentColor = Color.White
                                 ),
                                 modifier = Modifier

@@ -12,7 +12,7 @@ class PreferenceStore(context: Context) {
         set(value) = prefs.edit().putBoolean(KEY_ONBOARDING, value).apply()
 
     var isDarkMode: Boolean
-        get() = prefs.getBoolean(KEY_DARK_MODE, false)
+        get() = prefs.getBoolean(KEY_DARK_MODE, true)
         set(value) = prefs.edit().putBoolean(KEY_DARK_MODE, value).apply()
 
     var language: AppLanguage

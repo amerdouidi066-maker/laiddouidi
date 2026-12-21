@@ -338,6 +338,10 @@ fun QuestHelperApp(
                         state = state,
                         onToggleLanguage = viewModel::toggleLanguage,
                         onToggleTheme = viewModel::toggleDarkMode,
+                        onStartBotPairing = {
+                            viewModel.skipOnboarding()
+                            viewModel.setShowLinkTelegramDialog(true)
+                        },
                         onLinkTelegram = { handle, id ->
                             viewModel.linkTelegram(handle, id, finishOnboarding = true)
                         },
@@ -388,6 +392,7 @@ fun QuestHelperApp(
                                             viewModel.showAccountPicker(true)
                                         }
                                     },
+                                    onLinkBotClick = { viewModel.setShowLinkTelegramDialog(true) },
                                     onSearchChange = viewModel::onSearchQueryChange,
                                     onFilterChange = viewModel::setFilter,
                                     onBoxClick = { boxItem -> viewModel.onBoxActionClicked(boxItem.box) },
