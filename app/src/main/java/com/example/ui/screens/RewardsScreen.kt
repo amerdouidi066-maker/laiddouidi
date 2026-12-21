@@ -63,6 +63,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.AppDownloadConfig
 import com.example.data.Localized
 import com.example.data.QuestUiState
 import com.example.ui.theme.QuestTheme
@@ -352,21 +353,24 @@ fun RewardsScreen(
                         border = BorderStroke(1.dp, qc.cardBorder),
                         modifier = Modifier.fillMaxWidth()
                     ) {
+                        val downloadLink = AppDownloadConfig.buildReferralDownloadLink(state.referralCode)
                         Row(
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Column {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = state.referralCode,
-                                    style = MaterialTheme.typography.titleMedium,
+                                    text = "\u2066$downloadLink\u2069",
+                                    style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = qc.accentBlue
+                                    color = qc.accentBlue,
+                                    maxLines = 2
                                 )
+                                Spacer(Modifier.height(2.dp))
                                 Text(
-                                    text = if (lang.isArabic) "عدد الدعوات: ${state.invitesCount}"
-                                    else "Invites: ${state.invitesCount}",
+                                    text = if (lang.isArabic) "كود الدعوة: ${state.referralCode} • عدد الدعوات: ${state.invitesCount}"
+                                    else "Code: ${state.referralCode} • Invites: ${state.invitesCount}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = qc.textMuted
                                 )
@@ -375,8 +379,8 @@ fun RewardsScreen(
                                 IconButton(
                                     onClick = {
                                         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                        cm.setPrimaryClip(ClipData.newPlainText("Referral", state.referralCode))
-                                        onNotify(if (lang.isArabic) "تم نسخ كود الدعوة" else "Referral code copied")
+                                        cm.setPrimaryClip(ClipData.newPlainText("Quest Vault Download", downloadLink))
+                                        onNotify(if (lang.isArabic) "تم نسخ رابط تحميل التطبيق" else "App download link copied")
                                     }
                                 ) {
                                     Icon(
@@ -388,9 +392,9 @@ fun RewardsScreen(
                                 OutlinedButton(
                                     onClick = {
                                         val shareText = if (lang.isArabic) {
-                                            "جرّب تطبيق 𝑸𝒖𝒆𝒔𝒕 𝑽𝒂𝒖𝒍𝒕 واستخدم كود الدعوة: ${state.referralCode}"
+                                            "حمّل تطبيق 𝑸𝒖𝒆𝒔𝒕 𝑽𝒂𝒖𝒍𝒕 من الرابط التالي:\n$downloadLink\nكود الدعوة: ${state.referralCode}"
                                         } else {
-                                            "Check out 𝑸𝒖𝒆𝒔𝒕 𝑽𝒂𝒖𝒍𝒕! Use my referral code: ${state.referralCode}"
+                                            "Download 𝑸𝒖𝒆𝒔𝒕 𝑽𝒂𝒖𝒍𝒕 here:\n$downloadLink\nReferral code: ${state.referralCode}"
                                         }
                                         val intent = Intent(Intent.ACTION_SEND).apply {
                                             type = "text/plain"

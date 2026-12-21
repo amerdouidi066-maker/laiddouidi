@@ -64,6 +64,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.ads.AdBlockCheckResult
+import com.example.ads.AdBlockDetector
 import com.example.data.AppLanguage
 import com.example.data.Localized
 import com.example.data.PlayTier
@@ -96,11 +98,13 @@ fun SettingsScreen(
     val lang = state.language
     val context = LocalContext.current
     var securityReport by remember { mutableStateOf<SecurityReport?>(null) }
+    var adBlockReport by remember { mutableStateOf<AdBlockCheckResult?>(null) }
 
     LaunchedEffect(context) {
         securityReport = withContext(Dispatchers.IO) {
             SecurityGuard.inspect(context)
         }
+        adBlockReport = AdBlockDetector.check(context)
     }
 
     LazyColumn(
@@ -705,6 +709,17 @@ fun SettingsScreen(
                         label = if (lang.isArabic) "حظر النسخ الاحتياطي واستخراج البيانات" else "Backup Extraction Lock",
                         value = if (lang.isArabic) "مغلق" else "Blocked",
                         tint = qc.emerald
+                    )
+                    val adBlocked = adBlockReport?.isBlocked == true
+                    SecurityStatusRow(
+                        icon = Icons.Rounded.Shield,
+                        label = if (lang.isArabic) "حماية ضد حاجب الإعلانات" else "Ad-Blocker Shield",
+                        value = when {
+                            adBlockReport == null -> if (lang.isArabic) "جاري الفحص..." else "Checking..."
+                            adBlocked -> if (lang.isArabic) "تم رصد حاجب" else "Blocker Detected"
+                            else -> if (lang.isArabic) "سليم • مفعّل" else "Clear • Active"
+                        },
+                        tint = if (adBlocked) qc.danger else qc.emerald
                     )
                     if (shortSha != null) {
                         Surface(

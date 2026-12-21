@@ -780,6 +780,27 @@ class QuestViewModel(
         }
     }
 
+    fun addOrActivateOfficialGoogleAccount(email: String, displayName: String) {
+        val cleanEmail = email.trim()
+        if (cleanEmail.length < 3 || !cleanEmail.contains("@")) {
+            toast("يرجى اختيار حساب Google صالح", "Please pick a valid Google account")
+            return
+        }
+        val existing = _uiState.value.accounts.firstOrNull {
+            it.email.equals(cleanEmail, ignoreCase = true)
+        }
+        if (existing != null && existing.cloudId.isNotBlank()) {
+            activateAccount(existing.cloudId)
+            return
+        }
+        addAccount(
+            email = cleanEmail,
+            displayName = displayName.ifBlank { cleanEmail.substringBefore("@") },
+            tier = PlayTier.BRONZE,
+            points = 0
+        )
+    }
+
     fun activateAccount(cloudId: String) {
         if (cloudId.isBlank()) return
         viewModelScope.launch {
@@ -915,6 +936,7 @@ class QuestViewModel(
             is AdUnlockRequest.BoxUnlock -> {
                 val boxId = request.box.boxId
                 val nextCount = (prefs.getBoxAdViews(boxId) + 1).coerceAtMost(request.requiredAds)
+                val earnedPerAd = AdUnlockRequest.POINTS_PER_AD
                 if (nextCount >= request.requiredAds) {
                     prefs.clearBoxAdViews(boxId)
                     _uiState.update { state ->
@@ -923,15 +945,29 @@ class QuestViewModel(
                             boxAdProgress = state.boxAdProgress - boxId
                         )
                     }
-                    openOrUnlockBox(request.box)
+                    // Ad 1 awarded +2 pts; Ad 2 awards +2 pts and pays the 4-pt unlock cost (net -2).
+                    openOrUnlockBox(
+                        box = request.box,
+                        tokenDelta = earnedPerAd - AdUnlockRequest.BOX_UNLOCK_COST_POINTS,
+                        usedPointsLabel = false
+                    )
                 } else {
                     prefs.setBoxAdViews(boxId, nextCount)
+                    val nextBalance = _uiState.value.tokenBalance + earnedPerAd
+                    prefs.tokenBalance = nextBalance
                     _uiState.update { state ->
-                        state.copy(boxAdProgress = state.boxAdProgress + (boxId to nextCount))
+                        state.copy(
+                            tokenBalance = nextBalance,
+                            boxAdProgress = state.boxAdProgress + (boxId to nextCount)
+                        )
+                    }
+                    viewModelScope.launch {
+                        cloudRepo.updateWalletState(tokenBalance = nextBalance)
+                            .onFailure(::toastError)
                     }
                     toast(
-                        "رائع! تم احتساب الإعلان ($nextCount/${request.requiredAds}) — شاهد الإعلان المتبقي لفتح الصندوق",
-                        "Ad ($nextCount/${request.requiredAds}) complete! Watch the remaining ad to unlock."
+                        "رائع! حصلت على +$earnedPerAd نقطة ($nextCount/${request.requiredAds}) — شاهد الإعلان الثاني (+$earnedPerAd) لفتح الصندوق!",
+                        "Earned +$earnedPerAd pts ($nextCount/${request.requiredAds})! Watch ad 2 (+$earnedPerAd) to unlock."
                     )
                 }
             }
@@ -942,7 +978,35 @@ class QuestViewModel(
         }
     }
 
-    private fun openOrUnlockBox(box: QuestBoxEntity) {
+    fun unlockBoxWithPoints(box: QuestBoxEntity) {
+        val cost = AdUnlockRequest.BOX_UNLOCK_COST_POINTS
+        val state = _uiState.value
+        if (box.isUnlocked) {
+            _uiState.update { it.copy(pendingAdRequest = null, selectedBoxForDetailId = box.boxId) }
+            return
+        }
+        if (state.tokenBalance < cost) {
+            toast(
+                "تحتاج إلى $cost نقط لفتح الصندوق (أو شاهد إعلانين • +2 نقطة لكل إعلان).",
+                "You need $cost points to unlock (or watch 2 ads • +2 pts each)."
+            )
+            return
+        }
+        prefs.clearBoxAdViews(box.boxId)
+        _uiState.update { current ->
+            current.copy(
+                pendingAdRequest = null,
+                boxAdProgress = current.boxAdProgress - box.boxId
+            )
+        }
+        openOrUnlockBox(box = box, tokenDelta = -cost, usedPointsLabel = true)
+    }
+
+    private fun openOrUnlockBox(
+        box: QuestBoxEntity,
+        tokenDelta: Int = 0,
+        usedPointsLabel: Boolean = false
+    ) {
         viewModelScope.launch {
             val state = _uiState.value
             if (box.isUnlocked) {
@@ -958,13 +1022,25 @@ class QuestViewModel(
                     (latestCompletedBonusIds + "task_unlock_box").toList()
                 }
                 val bonusAdd = if (updatedBonusIds != null) 2 else 0
+                val nextBalance = (state.tokenBalance + tokenDelta + bonusAdd).coerceAtLeast(0)
+                prefs.tokenBalance = nextBalance
                 cloudRepo.updateWalletState(
-                    tokenBalance = state.tokenBalance + bonusAdd,
+                    tokenBalance = nextBalance,
                     firstBoxFree = newFirstFree,
                     completedBonusTaskIds = updatedBonusIds
                 ).onFailure(::toastError)
-                _uiState.update { it.copy(selectedBoxForDetailId = box.boxId) }
-                toast("تم فتح صندوق ${box.name} بنجاح!", "${box.name} unlocked!")
+                _uiState.update { it.copy(tokenBalance = nextBalance, selectedBoxForDetailId = box.boxId) }
+                if (usedPointsLabel) {
+                    toast(
+                        "تم فتح صندوق ${box.name} مقابل ${AdUnlockRequest.BOX_UNLOCK_COST_POINTS} نقط!",
+                        "${box.name} unlocked for ${AdUnlockRequest.BOX_UNLOCK_COST_POINTS} pts!"
+                    )
+                } else {
+                    toast(
+                        "تم فتح صندوق ${box.name} بنجاح (2 إعلان = 4 نقط)!",
+                        "${box.name} unlocked (2 ads = 4 pts)!"
+                    )
+                }
             }.onFailure(::toastError)
         }
     }
@@ -1181,15 +1257,11 @@ class QuestViewModel(
     }
 
     fun recordReferralShared() {
-        val state = _uiState.value
-        viewModelScope.launch {
-            cloudRepo.updateWalletState(
-                invitesCount = state.invitesCount + 1,
-                tokenBalance = state.tokenBalance + 2
-            ).onSuccess {
-                toast("تمت مشاركة رابطك! +2 توكن مكافأة", "Referral shared! +2 bonus tokens")
-            }.onFailure(::toastError)
-        }
+        // Sharing a download link must not grant free tokens or inflate invite counters client-side.
+        toast(
+            "تمت مشاركة رابط تحميل التطبيق بنجاح!",
+            "App download link shared!"
+        )
     }
 
     private fun awardBonusTaskIfNew(taskId: String, tokens: Int) {

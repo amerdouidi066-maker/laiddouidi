@@ -172,9 +172,9 @@ fun BoxesScreen(
                         Spacer(Modifier.height(2.dp))
                         Text(
                             text = if (isAr) {
-                                "صندوق بإعلانين • جائزة أسبوعية بإعلان"
+                                "صندوق بـ 4 نقط (إعلانان) • جائزة بإعلان"
                             } else {
-                                "2-ad chests • 1-ad weekly prize"
+                                "4-pt chests (2 ads) • 1-ad weekly prize"
                             },
                             style = MaterialTheme.typography.labelSmall,
                             color = qc.textSecondary,
@@ -580,8 +580,8 @@ private fun QuestBoxCard(
                             Text(
                                 text = when {
                                     box.isUnlocked -> "${item.completedCount}/${item.totalCount}"
-                                    adWatchedCount > 0 -> "$adWatchedCount/2"
-                                    else -> if (isAr) "إعلانان" else "2 Ads"
+                                    adWatchedCount > 0 -> "${adWatchedCount * 2}/4"
+                                    else -> if (isAr) "4 نقط" else "4 pts"
                                 },
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
@@ -616,8 +616,8 @@ private fun QuestBoxCard(
             val buttonLabel = when {
                 box.rewardClaimed -> Localized.boxCompleted(language)
                 box.isUnlocked -> Localized.continueBox(language)
-                adWatchedCount > 0 -> if (isAr) "إعلان (2/2)" else "Ad (2/2)"
-                else -> if (isAr) "فتح" else "Unlock"
+                adWatchedCount > 0 -> if (isAr) "إعلان 2 (+2)" else "Ad 2 (+2)"
+                else -> if (isAr) "فتح • 4" else "Unlock • 4"
             }
             val buttonIcon = when {
                 box.rewardClaimed -> Icons.Rounded.CheckCircle

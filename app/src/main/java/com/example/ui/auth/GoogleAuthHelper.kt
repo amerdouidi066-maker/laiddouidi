@@ -223,6 +223,74 @@ fun signOut(
     }
 }
 
+/**
+ * Opens Android's official Google account chooser via Credential Manager to pick a real
+ * Google account to add/switch inside tracked profiles — without signing out the active
+ * Firebase Auth user.
+ */
+fun pickGoogleAccountForTracking(
+    context: Context,
+    scope: CoroutineScope,
+    onAccountPicked: (email: String, displayName: String) -> Unit,
+    onError: (String) -> Unit
+) {
+    val activity = context.findActivity() ?: run {
+        onError("تعذّر فتح نافذة اختيار حساب Google حالياً.")
+        return
+    }
+    val clientId = resolveWebClientId(context) ?: run {
+        onError("ملف إعداد Google غير مكتمل. تأكد من وجود google-services.json الصحيح.")
+        return
+    }
+    val credentialManager = runCatching { CredentialManager.create(context) }.getOrNull() ?: run {
+        onError("خدمات Google Play غير متاحة على هذا الجهاز.")
+        return
+    }
+
+    scope.launch {
+        try {
+            val cred = try {
+                val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
+                credentialManager.getCredential(
+                    activity,
+                    GetCredentialRequest.Builder().addCredentialOption(signInOption).build()
+                ).credential
+            } catch (noCred: NoCredentialException) {
+                Log.w("Auth", "Primary picker returned NoCredential, retrying with GoogleIdOption", noCred)
+                val fallbackOption = GetGoogleIdOption.Builder()
+                    .setFilterByAuthorizedAccounts(false)
+                    .setServerClientId(clientId)
+                    .setAutoSelectEnabled(false)
+                    .build()
+                credentialManager.getCredential(
+                    activity,
+                    GetCredentialRequest.Builder().addCredentialOption(fallbackOption).build()
+                ).credential
+            }
+
+            if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+                val googleCred = GoogleIdTokenCredential.createFrom(cred.data)
+                val email = googleCred.id.trim()
+                val displayName = googleCred.displayName?.trim().orEmpty()
+                if (email.contains("@")) {
+                    onAccountPicked(email, displayName)
+                } else {
+                    onError("لم يتم استلام بريد إلكتروني صالح من Google.")
+                }
+            } else {
+                onError("نوع بيانات الحساب غير متوقع. حاول مرة أخرى.")
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: GetCredentialCancellationException) {
+            Log.i("Auth", "Account picker cancelled by user")
+        } catch (e: Exception) {
+            Log.e("Auth", "Official Google account picker failed", e)
+            onError(buildFriendlyAuthError(context, e))
+        }
+    }
+}
+
 @Composable
 fun GoogleSignInButton(
     language: AppLanguage,

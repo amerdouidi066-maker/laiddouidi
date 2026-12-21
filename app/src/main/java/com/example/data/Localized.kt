@@ -71,8 +71,8 @@ object Localized {
     fun promoCodeTitle(l: AppLanguage) = if (l.isArabic) "كود الهدية (Promo Code)" else "Promo Code"
     fun promoPlaceholder(l: AppLanguage) = if (l.isArabic) "مثال: WELCOME5" else "e.g. WELCOME5"
     fun redeemBtn(l: AppLanguage) = if (l.isArabic) "تفعيل" else "Redeem"
-    fun inviteTitle(l: AppLanguage) = if (l.isArabic) "دعوة الأصدقاء" else "Invite Friends"
-    fun inviteDesc(l: AppLanguage) = if (l.isArabic) "شارك كود الدعوة مع أصدقائك واحصل على +2 توكن لكل دعوة." else "Share your referral code and earn +2 tokens per invite."
+    fun inviteTitle(l: AppLanguage) = if (l.isArabic) "دعوة الأصدقاء لتحميل التطبيق" else "Invite Friends"
+    fun inviteDesc(l: AppLanguage) = if (l.isArabic) "شارك رابط تحميل التطبيق مع أصدقائك ليبدؤوا تتبع مهامهم مباشرة." else "Share the app download link so friends can install and track quests."
     fun bonusTasksTitle(l: AppLanguage) = if (l.isArabic) "مهام إضافية سريعة" else "Quick Bonus Tasks"
     fun leaderboardTitle(l: AppLanguage) = if (l.isArabic) "لوحة المتصدرين" else "Leaderboard"
 

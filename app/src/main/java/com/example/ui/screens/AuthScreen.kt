@@ -197,7 +197,7 @@ fun AuthScreen(
                     ) {
                         PerkMiniTile(
                             label = if (isAr) "فتح الصندوق" else "Chest Unlock",
-                            value = if (isAr) "إعلانان (2)" else "2 Ads",
+                            value = if (isAr) "4 نقط (إعلانان)" else "4 pts (2 Ads)",
                             accent = qc.accentBlue,
                             modifier = Modifier.weight(1f)
                         )

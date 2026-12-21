@@ -52,6 +52,7 @@ import com.example.data.MainTab
 import com.example.data.PreferenceStore
 import com.example.data.firebase.QuestCloudRepository
 import com.example.ui.auth.attemptAutoSignIn
+import com.example.ui.auth.pickGoogleAccountForTracking
 import com.example.ui.auth.signOut
 import com.example.ui.components.AccountPickerDialog
 import com.example.ui.components.AdUnlockDialog
@@ -387,7 +388,12 @@ fun QuestHelperApp(
                                     state = state,
                                     onSwitchAccountClick = {
                                         if (state.accounts.isEmpty()) {
-                                            viewModel.showAddAccountDialog(true)
+                                            pickGoogleAccountForTracking(
+                                                context = context,
+                                                scope = scope,
+                                                onAccountPicked = viewModel::addOrActivateOfficialGoogleAccount,
+                                                onError = viewModel::notifyMessage
+                                            )
                                         } else {
                                             viewModel.showAccountPicker(true)
                                         }
@@ -403,7 +409,12 @@ fun QuestHelperApp(
                                     state = state,
                                     onSwitchAccountClick = {
                                         if (state.accounts.isEmpty()) {
-                                            viewModel.showAddAccountDialog(true)
+                                            pickGoogleAccountForTracking(
+                                                context = context,
+                                                scope = scope,
+                                                onAccountPicked = viewModel::addOrActivateOfficialGoogleAccount,
+                                                onError = viewModel::notifyMessage
+                                            )
                                         } else {
                                             viewModel.showAccountPicker(true)
                                         }
@@ -427,7 +438,14 @@ fun QuestHelperApp(
                                     onEditAccount = viewModel::startEditingAccount,
                                     onDeleteAccount = viewModel::deleteAccount,
                                     onDeleteAllAccounts = { viewModel.showDeleteAllConfirm(true) },
-                                    onAddAccount = { viewModel.showAddAccountDialog(true) },
+                                    onAddAccount = {
+                                        pickGoogleAccountForTracking(
+                                            context = context,
+                                            scope = scope,
+                                            onAccountPicked = viewModel::addOrActivateOfficialGoogleAccount,
+                                            onError = viewModel::notifyMessage
+                                        )
+                                    },
                                     onLinkTelegramClick = { viewModel.setShowLinkTelegramDialog(true) },
                                     onUnlinkTelegram = viewModel::unlinkTelegram,
                                     onSetDarkMode = viewModel::setDarkMode,
@@ -450,7 +468,12 @@ fun QuestHelperApp(
                     onSelectAccount = viewModel::activateAccount,
                     onAddAccount = {
                         viewModel.showAccountPicker(false, pendingBox = state.pendingBoxAfterPick)
-                        viewModel.showAddAccountDialog(true)
+                        pickGoogleAccountForTracking(
+                            context = context,
+                            scope = scope,
+                            onAccountPicked = viewModel::addOrActivateOfficialGoogleAccount,
+                            onError = viewModel::notifyMessage
+                        )
                     },
                     onDismiss = { viewModel.showAccountPicker(false) }
                 )
@@ -539,6 +562,7 @@ fun QuestHelperApp(
                 AdUnlockDialog(
                     request = adRequest,
                     watchedCount = watchedCount,
+                    tokenBalance = state.tokenBalance,
                     adState = adState,
                     language = state.language,
                     onWatchAd = {
@@ -553,6 +577,9 @@ fun QuestHelperApp(
                             )
                         }
                     },
+                    onUnlockWithPoints = if (adRequest is AdUnlockRequest.BoxUnlock) {
+                        { viewModel.unlockBoxWithPoints(adRequest.box) }
+                    } else null,
                     onDismiss = viewModel::dismissAdUnlockDialog
                 )
             }

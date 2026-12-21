@@ -41,6 +41,20 @@ enum class MainTab { BOXES, WEEKLY, REWARDS, SETTINGS }
 sealed class AdUnlockRequest(val requiredAds: Int) {
     data class BoxUnlock(val box: QuestBoxEntity) : AdUnlockRequest(requiredAds = 2)
     data class WeeklyPrize(val pointsWon: Int, val note: String) : AdUnlockRequest(requiredAds = 1)
+
+    companion object {
+        const val BOX_UNLOCK_COST_POINTS = 4
+        const val POINTS_PER_AD = 2
+    }
+}
+
+object AppDownloadConfig {
+    const val DOWNLOAD_URL = "https://github.com/amerdouidi066-maker/laiddouidi/releases/latest"
+
+    fun buildReferralDownloadLink(referralCode: String): String {
+        val clean = referralCode.trim().replace(Regex("[^a-zA-Z0-9_-]"), "")
+        return if (clean.isNotBlank()) "$DOWNLOAD_URL?ref=$clean" else DOWNLOAD_URL
+    }
 }
 
 object TelegramBotConfig {
